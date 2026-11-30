@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.Asn1Parser.Universal;
@@ -13,9 +13,8 @@ public class Asn1OidTests {
         testOidBiDirectional("0.0", "BgEA");
     }
     [TestMethod, Description("Test if single arc encoding fails.")]
-    [ExpectedException(typeof(InvalidDataException))]
     public void TestSingleArcEncodeFail() {
-        new Asn1ObjectIdentifier("0");
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("0"));
     }
     [TestMethod, Description("Test if 2nd arc under 'itu-t' root node encoded up to 39.")]
     public void TestItuRootArcConstraintsPass() {
@@ -23,9 +22,8 @@ public class Asn1OidTests {
         testOidBiDirectional("0.39", "BgEn");
     }
     [TestMethod, Description("Test if 2nd arc under 'itu-t' root node >39 fails.")]
-    [ExpectedException(typeof(InvalidDataException))]
     public void TestItuRootArcConstraintsFail() {
-        new Asn1ObjectIdentifier("0.40");
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("0.40"));
     }
     [TestMethod, Description("Test if 2nd arc under 'iso' root node encoded up to 39.")]
     public void TestIsoRootArcConstraintsPass() {
@@ -33,9 +31,8 @@ public class Asn1OidTests {
         testOidBiDirectional("1.39", "BgFP");
     }
     [TestMethod, Description("Test if 2nd arc under 'iso' root node >39 fails.")]
-    [ExpectedException(typeof(InvalidDataException))]
     public void TestIsoRootArcConstraintsFail() {
-        new Asn1ObjectIdentifier("1.40");
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("1.40"));
     }
     [TestMethod, Description("Test if 2nd arc under 'joint-iso-itu-t' root do not impose 2nd arc limits.")]
     public void TestJointIsoItuRootArcPass() {
