@@ -1,6 +1,5 @@
 using System;
-using System.Runtime.InteropServices;
-using System.Text;
+using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.Asn1Parser;
 
@@ -8,148 +7,149 @@ namespace Asn1Parser.Tests;
 
 [TestClass]
 public class BinaryToHexStringTests {
-    readonly Byte[] _rawData          = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
-    readonly Byte[] _rawDataTruncated = [1, 2, 3, 4, 5, 6, 7, 8];
-    readonly Byte[] _complexRawData = Convert.FromBase64String("BiQrBgEEAYI3FQiWnU2FkrJ4vZ88hejsdILO2ER6gqr3QofnxDY=");
-    const String HEX                  = "01 02 03 04 05 06 07 08  09 0a 0b 0c 0d 0e 0f 10";
-    const String TRUNCATED_HEX        = "01 02 03 04 05 06 07 08";
-    const String HEX_RAW              = "0102030405060708090a0b0c0d0e0f10";
-    const String HEX_ADDR             = "0000    ";
-    const String HEX_ASCII            = "   ................";
-    const String TRUNCATED_HEX_ASCII  = "                            ........";
-    const String COMPLEX_HEX_RAW = "06242b0601040182371508969d4d8592b278bd9f3c85e8ec7482ced8447a82aaf74287e7c436";
-    const String COMPLEX_HEX = """
-                               06 24 2b 06 01 04 01 82  37 15 08 96 9d 4d 85 92
-                               b2 78 bd 9f 3c 85 e8 ec  74 82 ce d8 44 7a 82 aa
-                               f7 42 87 e7 c4 36
-                               """;
-    const String COMPLEX_HEX_ADDR = """
-                                    0000    06 24 2b 06 01 04 01 82  37 15 08 96 9d 4d 85 92
-                                    0010    b2 78 bd 9f 3c 85 e8 ec  74 82 ce d8 44 7a 82 aa
-                                    0020    f7 42 87 e7 c4 36
-                                    """;
-    const String COMPLEX_HEX_ASCII = """
-                                     06 24 2b 06 01 04 01 82  37 15 08 96 9d 4d 85 92   .$+.....7....M..
-                                     b2 78 bd 9f 3c 85 e8 ec  74 82 ce d8 44 7a 82 aa   .x..<...t...Dz..
-                                     f7 42 87 e7 c4 36                                  .B...6
-                                     """;
-    const String COMPLEX_HEX_ADDR_ASCII = """
-                                          0000    06 24 2b 06 01 04 01 82  37 15 08 96 9d 4d 85 92   .$+.....7....M..
-                                          0010    b2 78 bd 9f 3c 85 e8 ec  74 82 ce d8 44 7a 82 aa   .x..<...t...Dz..
-                                          0020    f7 42 87 e7 c4 36                                  .B...6
-                                          """;
+    const String FullHexRow = "01 02 03 04 05 06 07 08  09 0a 0b 0c 0d 0e 0f 10";
+    const String FullAsciiColumn = "   ................";
+
+    static readonly EncodingType[] HexEncodings = [
+        EncodingType.HexRaw,
+        EncodingType.Hex,
+        EncodingType.HexAddress,
+        EncodingType.HexAscii,
+        EncodingType.HexAsciiAddress
+    ];
 
     [TestMethod]
-    public void TestHex() {
-        runTest(_rawData, EncodingType.Hex, HEX, true);
-    }
-    [TestMethod]
-    public void TestHexRaw() {
-        runTest(_rawData, EncodingType.HexRaw, HEX_RAW, true);
-    }
-    [TestMethod]
-    public void TestHexAddr() {
-        runTest(_rawData, EncodingType.HexAddress, HEX_ADDR + HEX, true);
-    }
-    [TestMethod]
-    public void TestHexAscii() {
-        runTest(_rawData, EncodingType.HexAscii, HEX + HEX_ASCII, true);
-    }
-    [TestMethod]
-    public void TestHexAddrAscii() {
-        runTest(_rawData, EncodingType.HexAsciiAddress, HEX_ADDR + HEX + HEX_ASCII, true);
-    }
-    [TestMethod]
-    public void TestHexAddrTruncated() {
-        runTest(_rawDataTruncated, EncodingType.HexAddress, HEX_ADDR + TRUNCATED_HEX, true);
-    }
-    [TestMethod]
-    public void TestHexAsciiTruncated() {
-        runTest(_rawDataTruncated, EncodingType.HexAscii, TRUNCATED_HEX + TRUNCATED_HEX_ASCII, true);
-    }
-    [TestMethod]
-    public void TestHexAddrAsciiTruncated() {
-        runTest(_rawDataTruncated, EncodingType.HexAsciiAddress, HEX_ADDR + TRUNCATED_HEX + TRUNCATED_HEX_ASCII, true);
+    [DynamicData(nameof(FormatCases))]
+    public void FormatsHex(HexTestCaseRow testCase) {
+        String actual = AsnFormatter.BinaryToString(testCase.Input, testCase.Encoding, testCase.Format, testCase.Uppercase);
+        Assert.AreEqual(testCase.Expected, actual, testCase.ToString());
     }
 
-    [TestMethod]
-    public void TestComplexHexRaw() {
-        runTest(_complexRawData, EncodingType.HexRaw, COMPLEX_HEX_RAW, true);
-    }
-    [TestMethod]
-    public void TestComplexHex() {
-        runTest(_complexRawData, EncodingType.Hex, COMPLEX_HEX, true);
-    }
-    [TestMethod]
-    public void TestComplexHexAddr() {
-        runTest(_complexRawData, EncodingType.HexAddress, COMPLEX_HEX_ADDR, true);
-    }
-    [TestMethod]
-    public void TestComplexHexAscii() {
-        runTest(_complexRawData, EncodingType.HexAscii, COMPLEX_HEX_ASCII, false);
-    }
-    [TestMethod]
-    public void TestComplexHexAddrAscii() {
-        runTest(_complexRawData, EncodingType.HexAsciiAddress, COMPLEX_HEX_ADDR_ASCII, false);
-    }
+    public static IEnumerable<TestDataRow<HexTestCaseRow>> FormatCases() {
+        Byte[] input = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0x61, 0x5a, 0x7e, 0x7f, 0x20];
+        const String tailHex = "61 5a 7e 7f 20";
+        String tailAscii = new String(' ', 37) + "aZ~. ";
 
-    void runTest(Byte[] rawData, EncodingType encoding, String expected, Boolean testUppercase) {
-        expected += "\r\n";
-        String str = AsnFormatter.BinaryToString(rawData, encoding);
-        Assert.AreEqual(expected, str);
-        String capiString = capiEncode(rawData, encoding);
-        Assert.AreEqual(capiString, str);
-        EncodingType testedEncoding = AsnFormatter.TestInputString(str);
-        EncodingType capiEncoding = tryCapiDecode(str);
-        // commented for now. Need research for these tests 
-        //Assert.AreEqual(encoding, testedEncoding);
-        //Assert.AreEqual(capiEncoding, testedEncoding);
-        if (testUppercase) {
-            str = AsnFormatter.BinaryToString(rawData, encoding, forceUpperCase: true);
-            Assert.AreEqual(expected.ToUpper(), str);
+        foreach (FormatExpectation expectation in new[] {
+            new FormatExpectation(EncodingFormat.CRLF, "\r\n", "\r\n", FullHexRow + "\r\n" + tailHex),
+            new FormatExpectation(EncodingFormat.NOCR, "\n", "\n", FullHexRow + "\n" + tailHex),
+            new FormatExpectation(EncodingFormat.NOCRLF, "\r\n", "", "01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 " + tailHex)
+        }) {
+            foreach (Boolean uppercase in (Boolean[])[false, true]) {
+                String firstRow = uppercase ? FullHexRow.ToUpperInvariant() : FullHexRow;
+                String lastRow = uppercase ? tailHex.ToUpperInvariant() : tailHex;
+                EncodingFormat format = expectation.Format;
+                String separator = expectation.RowSeparator;
+                String suffix = expectation.Suffix;
+                String hexBody = expectation.HexBody;
+                const String rawHex = "0102030405060708090a0b0c0d0e0f10615a7e7f20";
+
+                yield return testDataRow(new HexTestCaseRow(input, EncodingType.HexRaw, format, uppercase, (uppercase ? rawHex.ToUpperInvariant() : rawHex) + suffix));
+                yield return testDataRow(new HexTestCaseRow(input, EncodingType.Hex, format, uppercase, (uppercase ? hexBody.ToUpperInvariant() : hexBody) + suffix));
+                yield return testDataRow(new HexTestCaseRow(input, EncodingType.HexAddress, format, uppercase, "0000    " + firstRow + separator + "0010    " + lastRow + suffix));
+                yield return testDataRow(new HexTestCaseRow(input, EncodingType.HexAscii, format, uppercase, firstRow + FullAsciiColumn + separator + lastRow + tailAscii + suffix));
+                yield return testDataRow(new HexTestCaseRow(input, EncodingType.HexAsciiAddress, format, uppercase, "0000    " + firstRow + FullAsciiColumn + separator + "0010    " + lastRow + tailAscii + suffix));
+            }
         }
     }
 
-    static EncodingType tryCapiDecode(String s) {
-        UInt32 pcbBinary = 0;
-        if (!CryptStringToBinary(s, s.Length, 0x7, null, ref pcbBinary, out UInt32 pdwSkip, out EncodingType pdwFlags)) {
-            Console.WriteLine(Marshal.GetLastWin32Error());
-            return EncodingType.Binary;
-        }
-
-        return pdwFlags;
-    }
-    static String capiEncode(Byte[] rawData, EncodingType encoding) {
-        UInt32 pcbString = 0;
-        if (!CryptBinaryToString(rawData, (UInt32)rawData.Length, (UInt32)encoding, null, ref pcbString)) {
-            Console.WriteLine(Marshal.GetLastWin32Error());
-            return String.Empty;
-        }
-        var sb = new StringBuilder((Int32)pcbString);
-        if (!CryptBinaryToString(rawData, (UInt32)rawData.Length, (UInt32)encoding, sb, ref pcbString)) {
-            Console.WriteLine(Marshal.GetLastWin32Error());
-            return String.Empty;
-        }
-        return sb.ToString().Replace("\t", "    ");
+    [TestMethod]
+    [DynamicData(nameof(BoundaryCases))]
+    public void FormatsRowsAtByteCountBoundaries(HexTestCaseRow testCase) {
+        String actual = AsnFormatter.BinaryToString(testCase.Input, testCase.Encoding, testCase.Format, testCase.Uppercase);
+        Assert.AreEqual(testCase.Expected, actual, testCase.ToString());
     }
 
-    [DllImport("crypt32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    static extern Boolean CryptBinaryToString(
-        [In] Byte[] pbBinary,
-        [In] UInt32 cbBinary,
-        [In] UInt32 dwFlags,
-        StringBuilder? pszString,
-        [In, Out] ref UInt32 pcchString
-    );
+    public static IEnumerable<TestDataRow<HexTestCaseRow>> BoundaryCases() {
+        Byte[] input = [
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+        ];
 
-    [DllImport("crypt32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    static extern Boolean CryptStringToBinary(
-        [In] String pszString,
-        [In] Int32 cchString,
-        [In] UInt32 dwFlags,
-        [In] Byte[]? pbBinary,
-        [In, Out] ref UInt32 pcbBinary,
-        [Out] out UInt32 pdwSkip,
-        [Out] out EncodingType pdwFlags
-    );
+        foreach (BoundaryExpectation expectation in new[] {
+            new BoundaryExpectation(8, "01 02 03 04 05 06 07 08", 28, "........"),
+            new BoundaryExpectation(9, "01 02 03 04 05 06 07 08  09", 24, "........."),
+            new BoundaryExpectation(15, "01 02 03 04 05 06 07 08  09 0a 0b 0c 0d 0e 0f", 6, "..............."),
+            new BoundaryExpectation(16, FullHexRow, 3, "................"),
+            new BoundaryExpectation(17, "01", 49, "."),
+            new BoundaryExpectation(32, FullHexRow, 3, "................")
+        }) {
+            Int32 length = expectation.Length;
+            String lastRow = expectation.HexRow;
+            Byte[] bytes = input[..length];
+            String previousRow = length > 16 ? FullHexRow + "\r\n" : "";
+            String previousAsciiRow = length > 16 ? FullHexRow + FullAsciiColumn + "\r\n" : "";
+            String address = length > 16 ? "0010    " : "0000    ";
+            String asciiColumn = new String(' ', expectation.AsciiPadding) + expectation.Ascii;
+
+            yield return testDataRow(new HexTestCaseRow(bytes, EncodingType.Hex, EncodingFormat.CRLF, false, previousRow + lastRow + "\r\n"));
+            yield return testDataRow(new HexTestCaseRow(bytes, EncodingType.HexAddress, EncodingFormat.CRLF, false, addressRows(previousRow, address, lastRow)));
+            yield return testDataRow(new HexTestCaseRow(bytes, EncodingType.HexAscii, EncodingFormat.CRLF, false, previousAsciiRow + lastRow + asciiColumn + "\r\n"));
+            yield return testDataRow(new HexTestCaseRow(bytes, EncodingType.HexAsciiAddress, EncodingFormat.CRLF, false, addressRows(previousAsciiRow, address, lastRow + asciiColumn)));
+        }
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(EmptyInputCases))]
+    public void FormatsEmptyInputAsEmptyString(HexTestCaseRow testCase) {
+        String actual = AsnFormatter.BinaryToString(testCase.Input, testCase.Encoding, testCase.Format, testCase.Uppercase);
+        Assert.AreEqual(testCase.Expected, actual, testCase.ToString());
+    }
+
+    public static IEnumerable<TestDataRow<HexTestCaseRow>> EmptyInputCases() {
+        foreach (EncodingType encoding in HexEncodings) {
+            foreach (EncodingFormat format in new[] { EncodingFormat.CRLF, EncodingFormat.NOCR, EncodingFormat.NOCRLF }) {
+                yield return testDataRow(new HexTestCaseRow([], encoding, format, false, String.Empty));
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow(EncodingType.HexRaw, "ab\r\n")]
+    [DataRow(EncodingType.Hex, "ab\r\n")]
+    [DataRow(EncodingType.HexAddress, "0000    ab\r\n")]
+    public void FormatsSingleByte(EncodingType encoding, String expected) {
+        Assert.AreEqual(expected, AsnFormatter.BinaryToString([0xab], encoding));
+    }
+
+    [TestMethod]
+    [DataRow(EncodingType.HexAddress, false, "00a0    00")]
+    [DataRow(EncodingType.HexAddress, true, "00A0    00")]
+    [DataRow(EncodingType.HexAsciiAddress, false, "00a0    00")]
+    [DataRow(EncodingType.HexAsciiAddress, true, "00A0    00")]
+    public void UsesRequestedCaseInAddress(EncodingType encoding, Boolean uppercase, String expectedPrefix) {
+        String actual = AsnFormatter.BinaryToString(new Byte[162], encoding, forceUpperCase: uppercase);
+        String lastRow = actual.Split("\r\n")[10];
+        String expectedRow = encoding == EncodingType.HexAsciiAddress
+            ? expectedPrefix + " 00" + new String(' ', 46) + ".."
+            : expectedPrefix + " 00";
+
+        Assert.AreEqual(expectedRow, lastRow);
+    }
+
+    [TestMethod]
+    public void DefaultsToLowercaseHexRawWithCrlf() {
+        Assert.AreEqual("abc0\r\n", AsnFormatter.BinaryToString([0xab, 0xc0]));
+    }
+
+    static TestDataRow<HexTestCaseRow> testDataRow(HexTestCaseRow testCase) {
+        return new TestDataRow<HexTestCaseRow>(testCase) { DisplayName = testCase.ToString() };
+    }
+
+    sealed record FormatExpectation(EncodingFormat Format, String RowSeparator, String Suffix, String HexBody);
+
+    sealed record BoundaryExpectation(Int32 Length, String HexRow, Int32 AsciiPadding, String Ascii);
+
+    [Serializable]
+    public sealed record HexTestCaseRow(Byte[] Input, EncodingType Encoding, EncodingFormat Format, Boolean Uppercase, String Expected) {
+        public override String ToString() {
+            String casing = Uppercase ? "uppercase" : "lowercase";
+            return $"{Encoding}, {Format}, {casing}, {Input.Length} bytes";
+        }
+    }
+
+    static String addressRows(String previousRow, String address, String lastRow) {
+        String firstRow = previousRow.Length == 0 ? "" : "0000    " + previousRow;
+        return firstRow + address + lastRow + "\r\n";
+    }
 }
