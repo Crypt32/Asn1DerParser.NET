@@ -1,6 +1,6 @@
-﻿using System;
-using System.Buffers;
+using System;
 using System.Buffers.Text;
+using System.Globalization;
 using System.Text;
 using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
 
@@ -20,6 +20,12 @@ static class BinaryToStringFormatter {
         var sb = new StringBuilder();
         for (Int32 index = 0; index < rawData.Length; index++) {
             sb.AppendHexOctet(rawData[index], forceUpperCase);
+            
+            Boolean isLast = index + 1 == rawData.Length;
+            if (isLast) {
+                continue; // no trailing space/newline chunk before final format.GetEndOfLine()
+            }
+            
             if (index == 0) {
                 sb.Append(" ");
                 continue;
@@ -56,13 +62,19 @@ static class BinaryToStringFormatter {
             if (index % 16 == 0) {
                 String hexAddress = Convert.ToString(rowCount, 16).PadLeft(addrLength, '0');
                 if (forceUpperCase) {
-                    hexAddress = hexAddress.ToUpper();
+                    hexAddress = hexAddress.ToUpper(CultureInfo.InvariantCulture);
                 }
                 sb.Append(hexAddress);
                 sb.Append("    ");
                 rowCount += 16;
             }
             sb.AppendHexOctet(rawData[index], forceUpperCase);
+
+            Boolean isLast = index + 1 == rawData.Length;
+            if (isLast) {
+                continue; // no trailing space/newline chunk before final format.GetEndOfLine()
+            }
+
             if (index == 0) {
                 sb.Append(" ");
                 continue;
@@ -90,6 +102,9 @@ static class BinaryToStringFormatter {
                 ? '.'
                 : (Char)rawData[index];
             ascii.Append(c);
+
+            Boolean isLast = index + 1 == rawData.Length;
+
             if (index == 0) {
                 sb.Append(" ");
                 continue;
@@ -98,15 +113,17 @@ static class BinaryToStringFormatter {
                 sb.Append("   ");
                 sb.Append(ascii);
                 ascii.Clear();
-                // if current octet is the last octet in a row, append EOL format
-                sb.Append(format == EncodingFormat.NOCR ? "\n" : "\r\n");
+                if (!isLast) {
+                    // if current octet is the last octet in a row, append EOL format
+                    sb.Append(format == EncodingFormat.NOCR ? "\n" : "\r\n");
+                }
             } else if ((index + 1) % 8 == 0) {
                 sb.Append("  ");
             } else {
                 sb.Append(" ");
             }
             // handle last byte to complete partial ASCII panel.
-            if (index + 1 == rawData.Length) {
+            if (isLast && ascii.Length > 0) {
                 sb.Append(getAsciiPadding(index + 1));
                 sb.Append(ascii);
             }
@@ -123,7 +140,7 @@ static class BinaryToStringFormatter {
             if (index % 16 == 0) {
                 String hexAddress = Convert.ToString(rowCount, 16).PadLeft(addrLength, '0');
                 if (forceUpperCase) {
-                    hexAddress = hexAddress.ToUpper();
+                    hexAddress = hexAddress.ToUpper(CultureInfo.InvariantCulture);
                 }
                 sb.Append(hexAddress);
                 sb.Append("    ");
@@ -134,6 +151,9 @@ static class BinaryToStringFormatter {
                 ? '.'
                 : (Char)rawData[index];
             ascii.Append(c);
+
+            Boolean isLast = index + 1 == rawData.Length;
+
             if (index == 0) {
                 sb.Append(" ");
                 continue;
@@ -142,14 +162,17 @@ static class BinaryToStringFormatter {
                 sb.Append("   ");
                 sb.Append(ascii);
                 ascii.Clear();
-                sb.Append(format == EncodingFormat.NOCR ? "\n" : "\r\n");
+                if (!isLast) {
+                    // if current octet is the last octet in a row, append EOL format
+                    sb.Append(format == EncodingFormat.NOCR ? "\n" : "\r\n");
+                }
             } else if ((index + 1) % 8 == 0) {
                 sb.Append("  ");
             } else {
                 sb.Append(" ");
             }
             // handle last byte to complete partial ASCII panel.
-            if (index + 1 == rawData.Length) {
+            if (isLast && ascii.Length > 0) {
                 sb.Append(getAsciiPadding(index + 1));
                 sb.Append(ascii);
             }
@@ -160,7 +183,7 @@ static class BinaryToStringFormatter {
     public static String ToBase64(ReadOnlySpan<Byte> rawData, EncodingType encoding, EncodingFormat format) {
         Int32 b64Length = Base64.GetMaxEncodedToUtf8Length(rawData.Length);
         Span<Byte> base64 = new Byte[b64Length];
-        OperationStatus result = Base64.EncodeToUtf8(rawData, base64, out _, out _);
+        _ = Base64.EncodeToUtf8(rawData, base64, out _, out _);
         String eol = format.GetEndOfLine();
         Int32 rowCount = (Int32)Math.Floor(b64Length / 64d);
         Int32 eolCount = rowCount * eol.Length + eol.Length;
@@ -234,7 +257,7 @@ static class BinaryToStringFormatter {
         String h = $"{div:x}";
         return h.Length < 4
             ? 4
-            : (h.Length % 2 == 0 ? h.Length : h.Length + 1);
+            : h.Length % 2 == 0 ? h.Length : h.Length + 1;
     }
 
     #endregion
