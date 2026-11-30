@@ -95,7 +95,7 @@ static class BinaryToStringFormatter {
     }
     public static String ToHexAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
         var sb = new StringBuilder();
-        var ascii = new StringBuilder(8);
+        var ascii = new StringBuilder(16);
         for (Int32 index = 0; index < rawData.Length; index++) {
             sb.AppendHexOctet(rawData[index], forceUpperCase);
             Char c = rawData[index] < 32 || rawData[index] > 126
@@ -133,7 +133,7 @@ static class BinaryToStringFormatter {
     }
     public static String ToHexAddressAndAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
         var sb = new StringBuilder();
-        var ascii = new StringBuilder(8);
+        var ascii = new StringBuilder(16);
         Int32 addrLength = getAddrLength(rawData.Length);
         Int32 rowCount = 0;
         for (Int32 index = 0; index < rawData.Length; index++) {
