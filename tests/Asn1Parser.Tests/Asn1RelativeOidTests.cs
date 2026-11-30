@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.Asn1Parser.Universal;
 
@@ -27,14 +27,12 @@ public class Asn1RelativeOidTests {
         testOidBiDirectional("1234567890.1234567890", "DQqEzNiFUoTM2IVS");
     }
     [TestMethod, Description("Tests null oid, should throw null reference.")]
-    [ExpectedException(typeof(ArgumentNullException))]
     public void TestRelativeOidNull() {
-        testOidBiDirectional(null, String.Empty);
+        Assert.ThrowsExactly<ArgumentNullException>(() => testOidBiDirectional(null, String.Empty));
     }
     [TestMethod, Description("Tests junk oid, should throw")]
-    [ExpectedException(typeof(FormatException))]
     public void TestRelativeOidJunk() {
-        testOidBiDirectional("junk", String.Empty);
+        Assert.ThrowsExactly<FormatException>(() => testOidBiDirectional("junk", String.Empty));
     }
 
     static void testOidBiDirectional(String oidString, String expectedB64) {

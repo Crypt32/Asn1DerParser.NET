@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -70,9 +70,9 @@ public class Base64StringToBinaryTests {
             validateBinary(actual);
         }
     }
-    [TestMethod, ExpectedException(typeof(InvalidDataException))]
+    [TestMethod]
     public void TestBase64HeaderToBinaryStrictInvalid() {
-        AsnFormatter.StringToBinary(AsnFormatter.BinaryToString(_rawData, EncodingType.Base64CrlHeader), EncodingType.Base64Header);
+        Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(AsnFormatter.BinaryToString(_rawData, EncodingType.Base64CrlHeader), EncodingType.Base64Header));
     }
     [TestMethod]
     public void TestBase64AnyToBinary() {
