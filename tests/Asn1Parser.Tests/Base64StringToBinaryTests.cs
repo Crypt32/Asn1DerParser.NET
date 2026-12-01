@@ -97,6 +97,36 @@ public class Base64StringToBinaryTests {
         Assert.AreEqual(EncodingType.Base64Header, encoding);
     }
     [TestMethod]
+    [DataRow("")]
+    [DataRow("Y Q=\r\n=")]
+    [DataRow("YWI=")]
+    [DataRow("YWJj")]
+    [DataRow("/x==")]
+    [DataRow("\u00a0YQ==\u00a0")]
+    [DataRow("YQ=\u00a0=")]
+    [DataRow("YQ===")]
+    [DataRow("Y=Q=")]
+    [DataRow("YQ")]
+    public void Base64ProbingAgreesWithDecoding(String body) {
+        String pem = $"-----BEGIN X509 CRL-----\n{body}\n-----END X509 CRL-----";
+        Assert.AreEqual(
+            canDecodeBase64(body.Trim()),
+            AsnFormatter.TestInputString(body) == EncodingType.Base64);
+        Assert.AreEqual(
+            canDecodeBase64(body),
+            AsnFormatter.TestInputString(pem) == EncodingType.Base64CrlHeader);
+    }
+
+    static Boolean canDecodeBase64(String input) {
+        try {
+            Convert.FromBase64String(input);
+            return true;
+        } catch (FormatException) {
+            return false;
+        }
+    }
+
+    [TestMethod]
     public void TestInvalidBase64() {
         String base64 = "Xblue";
         EncodingType encoding = AsnFormatter.TestInputString(base64);
