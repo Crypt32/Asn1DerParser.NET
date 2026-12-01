@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
@@ -9,6 +10,7 @@ namespace SysadminsLV.Asn1Parser.Universal;
 /// </summary>
 public sealed class Asn1BitString : Asn1Universal {
     const Asn1Type TYPE = Asn1Type.BIT_STRING;
+    Byte[]? localValue;
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1BitString</strong> class from an <see cref="Asn1Reader"/>
@@ -24,7 +26,6 @@ public sealed class Asn1BitString : Asn1Universal {
             throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
         }
         UnusedBits = payload[0];
-        Value = payload.Slice(1).ToArray();
     }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1BitString</strong> from an ASN.1-encoded memory buffer.
@@ -63,10 +64,15 @@ public sealed class Asn1BitString : Asn1Universal {
     /// </summary>
     public Byte UnusedBits { get; private set; }
     /// <summary>
-    /// Gets raw value of BIT_STRING without unused bits identifier.
+    /// Gets a mutable copy of the value. Subsequent calls return the same array.
     /// </summary>
     [Obsolete("Use 'GetValue()' method instead.")]
-    public Byte[] Value { get; private set; } = [];
+    public Byte[] Value => Volatile.Read(ref localValue) ?? getValueCopy();
+
+    Byte[] getValueCopy() {
+        Byte[] copy = GetValue().ToArray();
+        return Interlocked.CompareExchange(ref localValue, copy, null) ?? copy;
+    }
 
     void m_encode(ReadOnlySpan<Byte> value, Boolean calc, Byte unusedBits) {
         if (calc) {
@@ -81,15 +87,14 @@ public sealed class Asn1BitString : Asn1Universal {
             throw new ArgumentOutOfRangeException(nameof(unusedBits), unusedBits,
                 "The unused bit count must be between zero and seven and must be zero for an empty value.");
         }
-        Value = value.ToArray();
-        if (unusedBits != 0) {
-            Int32 unusedMask = (1 << unusedBits) - 1;
-            Value[Value.Length - 1] = (Byte)(Value[Value.Length - 1] & ~unusedMask);
-        }
         UnusedBits = unusedBits;
         Span<Byte> v = new Byte[value.Length + 1];
         v[0] = UnusedBits;
-        Value.AsSpan().CopyTo(v.Slice(1));
+        value.CopyTo(v.Slice(1));
+        if (unusedBits != 0) {
+            Int32 unusedMask = (1 << unusedBits) - 1;
+            v[v.Length - 1] = (Byte)(v[v.Length - 1] & ~unusedMask);
+        }
         Initialize(Asn1Utils.EncodeAsReader(v, TYPE));
     }
 
@@ -112,9 +117,9 @@ public sealed class Asn1BitString : Asn1Universal {
     /// <summary>
     /// Gets raw value of BIT_STRING without unused bits identifier.
     /// </summary>
-    /// <returns>BIT_STRING value.</returns>
+    /// <returns>A read-only slice of the internal payload, excluding the unused-bit count.</returns>
     public ReadOnlyMemory<Byte> GetValue() {
-        return GetInternalReader().GetPayloadAsMemory().Slice(1);
+        return GetPayloadAsMemory().Slice(1);
     }
 
     /// <summary>
