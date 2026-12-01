@@ -46,8 +46,7 @@ public class Asn1Reader {
     ///     The data in the <strong>rawData</strong> parameter is not valid ASN sequence.
     /// </exception>
     /// <remarks>
-    ///     If <strong>rawData</strong> size is greater than outer structure size, constructor will take only
-    ///     required bytes from input data.
+    ///     The reader copies the input and retains only the bytes of the outer ASN.1 structure.
     /// </remarks>
     public Asn1Reader(ReadOnlyMemory<Byte> rawData) : this(rawData, 0) { }
 
@@ -333,7 +332,7 @@ public class Asn1Reader {
     /// <summary>
     /// Gets current structure header. Header contains tag and tag length byte (or bytes).
     /// </summary>
-    /// <returns>Current structure header. Header contains tag and tag length byte (or bytes).</returns>
+    /// <returns>A read-only slice of the internal buffer containing the tag and length bytes.</returns>
     public ReadOnlyMemory<Byte> GetHeaderAsMemory() {
         Int32 headerLength = PayloadStartOffset - Offset;
 
@@ -351,9 +350,9 @@ public class Asn1Reader {
         return array;
     }
     /// <summary>
-    /// Gets the byte array of the current structure's payload.
+    /// Gets the payload of the current structure.
     /// </summary>
-    /// <returns>Memory span of the current structure's payload.</returns>
+    /// <returns>A read-only slice of the internal buffer containing the payload.</returns>
     public ReadOnlyMemory<Byte> GetPayloadAsMemory() {
         return _rawData.Slice(PayloadStartOffset, PayloadLength);
     }
@@ -371,7 +370,7 @@ public class Asn1Reader {
     /// <summary>
     /// Gets the raw data of the tag, which includes tag, length bytes and payload.
     /// </summary>
-    /// <returns>A full binary copy of the tag.</returns>
+    /// <returns>A read-only slice of the internal buffer containing the entire tag.</returns>
     public ReadOnlyMemory<Byte> GetTagRawDataAsMemory() {
         return _rawData.Slice(Offset, TagLength);
     }
@@ -387,9 +386,9 @@ public class Asn1Reader {
         return array;
     }
     /// <summary>
-    /// Gets a copy of internal ASN.1 stream. The size of the stream is equals to <see cref="Length"/> member value.
+    /// Gets the internal ASN.1 stream as a read-only view of length <see cref="Length"/>.
     /// </summary>
-    /// <returns>A full binary copy of the internal byte stream.</returns>
+    /// <returns>A view of the internal buffer without copying.</returns>
     public ReadOnlyMemory<Byte> GetRawDataAsMemory() {
         return _rawData;
     }
@@ -586,7 +585,7 @@ public class Asn1Reader {
         };
     }
     /// <summary>
-    /// Returns a new instance of <see cref="Asn1Reader"/> that is sourced from the current tag.
+    /// Returns a reader with an independent cursor over a slice of the current tag's buffer.
     /// </summary>
     /// <returns>A new instance of <see cref="Asn1Reader"/>.</returns>
     public Asn1Reader GetReader() {
