@@ -53,18 +53,11 @@ public class Base64StringToBinaryTests {
             String input = AsnFormatter.BinaryToString(_rawData, encoding);
             Byte[] actual = AsnFormatter.StringToBinary(input, encoding);
 
-            EncodingType expected;
-            switch (encoding) {
-                case EncodingType.Base64Header:
-                    expected = EncodingType.PemCert;
-                    break;
-                case EncodingType.Base64RequestHeader:
-                    expected = EncodingType.PemNewReq;
-                    break;
-                default:
-                    expected = encoding;
-                    break;
-            }
+            EncodingType expected = encoding switch {
+                EncodingType.Base64Header        => EncodingType.PemCert,
+                EncodingType.Base64RequestHeader => EncodingType.PemNewReq,
+                _                                => encoding
+            };
             EncodingType suggestedEncoding = AsnFormatter.TestInputString(input);
             Assert.AreEqual(expected, suggestedEncoding);
             validateBinary(actual);
@@ -130,6 +123,16 @@ public class Base64StringToBinaryTests {
         Assert.AreEqual(
             canDecodeBase64(body),
             AsnFormatter.TestInputString(pem) == EncodingType.Base64CrlHeader);
+        assertBase64Decoding(body.Trim(), body, EncodingType.Base64);
+        assertBase64Decoding(body, pem, EncodingType.Base64CrlHeader);
+    }
+
+    static void assertBase64Decoding(String body, String input, EncodingType encoding) {
+        if (canDecodeBase64(body)) {
+            CollectionAssert.AreEqual(Convert.FromBase64String(body), AsnFormatter.StringToBinary(input, encoding));
+        } else {
+            Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(input, encoding));
+        }
     }
 
     static Boolean canDecodeBase64(String input) {
@@ -139,6 +142,15 @@ public class Base64StringToBinaryTests {
         } catch (FormatException) {
             return false;
         }
+    }
+
+    [TestMethod]
+    [DataRow(null, EncodingType.Base64)]
+    [DataRow("", EncodingType.Base64CrlHeader)]
+    [DataRow(" \t\r\n\u00a0", EncodingType.HexRaw)]
+    [DataRow(" ", EncodingType.Binary)]
+    public void TestStringToBinaryReturnsEmptyArrayForBlankInput(String? input, EncodingType encoding) {
+        Assert.AreEqual(0, AsnFormatter.StringToBinary(input, encoding).Length);
     }
 
     [TestMethod]
