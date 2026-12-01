@@ -26,10 +26,15 @@ public abstract class Asn1DateTime : Asn1Universal {
         if (type is not (Asn1Type.UTCTime or Asn1Type.GeneralizedTime)) {
             throw new ArgumentException("Invalid ASN type. Must be either, UTCTime or GeneralizedTime.");
         }
-        m_decode(asn.GetTagRawDataAsMemory(), type);
+        DateTime time = DateTimeUtils.Decode(asn, type, out Boolean isRfcTimeFormat);
+        IsRfc5280Compliant = isRfcTimeFormat && matchesRfcTimeTag(type, time.Year);
+        Value = time.Kind == DateTimeKind.Utc ? time.ToLocalTime() : time;
     }
     protected Asn1DateTime(Asn1Type type, DateTime time, TimeZoneInfo? zone = null) : this(type) {
-        m_encode(type, time, zone);
+        Value = DateTimeUtils.CoerceDateTimeFromTimeZone(time, zone).ToLocalTime();
+        Boolean utcTime = type == Asn1Type.UTCTime;
+        Initialize(Asn1Utils.EncodeAsReader(DateTimeUtils.Encode(Value, utcTime), type));
+        IsRfc5280Compliant = matchesRfcTimeTag(type, Value.ToUniversalTime().Year);
     }
 
     /// <summary>
@@ -38,20 +43,23 @@ public abstract class Asn1DateTime : Asn1Universal {
     [Obsolete("ZoneInfo is obsolete and is always null. Use Value property which is adjusted to local time zone.", true)]
     public TimeZoneInfo? ZoneInfo { get; protected set; }
     /// <summary>
-    /// Gets date/time value associated with the current date/time object and adjusted to local time zone.
+    /// Gets the date/time value adjusted to the local time zone when the encoded value specifies UTC
+    /// or an offset. Decoded GeneralizedTime without a zone preserves its wall-clock value with
+    /// <see cref="DateTimeKind.Unspecified"/>.
     /// </summary>
-    public DateTime Value { get; protected set; }
+    public DateTime Value { get; }
 
-    void m_encode(Asn1Type type, DateTime time, TimeZoneInfo? zone) {
-        Value = time = DateTimeUtils.CoerceDateTimeFromTimeZone(time, zone).ToLocalTime();
-        Boolean utcTime = type == Asn1Type.UTCTime;
-        Initialize(Asn1Utils.EncodeAsReader(DateTimeUtils.Encode(time, utcTime), type));
-    }
-    void m_decode(ReadOnlyMemory<Byte> rawData, Asn1Type type) {
-        var asn = new Asn1Reader(rawData);
-        Initialize(asn);
-        //Value = DateTimeUtils.Decode(asn, type == Asn1Type.GeneralizedTime, type == Asn1Type.GeneralizedTime);
-        Value = DateTimeUtils.Decode(asn, false, false);
+    /// <summary>
+    /// Gets the value that indicates whether this timestamp meets the RFC 5280 certificate validity time requirements.
+    /// </summary>
+    /// <remarks>
+    /// The encoded time must use UTC with a literal <c>Z</c> suffix, include seconds, and omit
+    /// fractional seconds. UTC years 1950 through 2049 require UTCTime. Other years require GeneralizedTime.
+    /// </remarks>
+    public Boolean IsRfc5280Compliant { get; }
+
+    static Boolean matchesRfcTimeTag(Asn1Type type, Int32 utcYear) {
+        return type == (utcYear is >= 1950 and < 2050 ? Asn1Type.UTCTime : Asn1Type.GeneralizedTime);
     }
 
     /// <summary>
@@ -88,6 +96,7 @@ public abstract class Asn1DateTime : Asn1Universal {
     /// <seealso cref="Asn1UtcTime"/>
     /// <seealso cref="Asn1GeneralizedTime"/>
     public static Asn1DateTime CreateRfcDateTime(DateTime time, TimeZoneInfo? zone = null) {
+        zone ??= TimeZoneInfo.Local;
         if (time.Year is < 2050 and >= 1950) {
             return new Asn1UtcTime(time, zone);
         }

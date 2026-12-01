@@ -1,14 +1,26 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 
 namespace SysadminsLV.Asn1Parser.Utils;
 
 static class DateTimeUtils {
-    public static ReadOnlySpan<Byte> Encode(DateTime time, Boolean UTC) {
-        String format = UTC
+    /// <summary>
+    /// Encodes a <see cref="DateTime"/> value into a read-only span of bytes using a specified format.
+    /// </summary>
+    /// <param name="time">
+    /// The <see cref="DateTime"/> value to encode.
+    /// </param>
+    /// <param name="utc">
+    /// A boolean value indicating whether the <paramref name="time"/> should be encoded in UTC format.
+    /// If <c>true</c>, the time is encoded in UTC format; otherwise, it is encoded in GeneralizedTime format.
+    /// </param>
+    /// <returns>
+    /// A <see cref="ReadOnlySpan{T}"/> of <see cref="Byte"/> representing the encoded <paramref name="time"/>.
+    /// </returns>
+    public static ReadOnlySpan<Byte> Encode(DateTime time, Boolean utc) {
+        String format = utc
             ? UTCFormat
             : GtFormat;
         String preValue = time.ToUniversalTime().ToString(format + "Z", CultureInfo.InvariantCulture);
@@ -19,16 +31,79 @@ static class DateTimeUtils {
         }
         return rawData;
     }
-    // rawData is pure value without header
-    public static DateTime Decode(Asn1Reader asn, Boolean allowTimeZone, Boolean allowFractions) {
-        var SB = new StringBuilder();
-        for (Int32 i = asn.PayloadStartOffset; i < asn.PayloadStartOffset + asn.PayloadLength; i++) {
-            SB.Append(Convert.ToChar(asn[i]));
+    /// <summary>
+    /// Decodes an ASN.1-encoded date and time value into a <see cref="DateTime"/> object.
+    /// </summary>
+    /// <param name="asn">The ASN.1 reader containing the encoded date and time value.</param>
+    /// <param name="type">The ASN.1 type of the encoded value, such as <c>UTCTime</c> or <c>GeneralizedTime</c>.</param>
+    /// <param name="isRfcTimeFormat">
+    /// When this method returns, contains a value indicating whether the decoded time is in RFC-compliant format.
+    /// </param>
+    /// <returns>A <see cref="DateTime"/> object representing the decoded date and time value.</returns>
+    /// <exception cref="InvalidDataException">
+    /// Thrown when the encoded value is invalid, improperly formatted, or outside the valid range for a <see cref="DateTime"/>.
+    /// </exception>
+    public static DateTime Decode(Asn1Reader asn, Asn1Type type, out Boolean isRfcTimeFormat) {
+        String text = Encoding.ASCII.GetString(asn.GetPayloadAsMemory().ToArray());
+        Boolean isZulu = text.Length > 0 && text[text.Length - 1] == 'Z';
+        if (type == Asn1Type.UTCTime) {
+            if (text.Length != 13 || !isZulu) {
+                throw new InvalidDataException($"UTCTime must have the format {UTCFormat}Z.");
+            }
+
+            String century = text[0] < '5' ? "20" : "19";
+            DateTime utcTime = parseDateTime(century + text.Substring(0, 12), GtFormat);
+            isRfcTimeFormat = true;
+
+            return DateTime.SpecifyKind(utcTime, DateTimeKind.Utc);
+        }
+        // GeneralizedTime
+        if (text.IndexOf(',') >= 0) {
+            throw new InvalidDataException("GeneralizedTime must not contain a comma as fraction delimiter.");
+        }
+        Int32 zoneIndex = text.IndexOf('+');
+        if (zoneIndex < 0) {
+            zoneIndex = text.IndexOf('-');
         }
 
-        return extractDateTime(SB.ToString(), allowTimeZone, allowFractions);
+        Int32 end = isZulu ? text.Length - 1 : text.Length;
+        Int64 offsetTicks = 0;
+        if (zoneIndex >= 0) {
+            offsetTicks = parseOffset(text, zoneIndex);
+            end = zoneIndex;
+        }
+
+        Int32 fractionIndex = text.IndexOf('.');
+        Int32 wholeLength = fractionIndex >= 0 ? fractionIndex : end;
+        String format = wholeLength switch {
+            10 => "yyyyMMddHH",
+            12 => "yyyyMMddHHmm",
+            14 => GtFormat,
+            _ => throw new InvalidDataException("GeneralizedTime must include a date and at least an hour.")
+        };
+        DateTime time = parseDateTime(text.Substring(0, wholeLength), format);
+        if (fractionIndex >= 0) {
+            Int64 unitTicks = wholeLength switch {
+                10 => TimeSpan.TicksPerHour,
+                12 => TimeSpan.TicksPerMinute,
+                _ => TimeSpan.TicksPerSecond
+            };
+            time = time.AddTicks(parseFraction(text, fractionIndex + 1, end, unitTicks));
+        }
+
+        isRfcTimeFormat = isZulu && wholeLength == 14 && fractionIndex < 0;
+        if (!isZulu && zoneIndex < 0) {
+            return time;
+        }
+
+        Int64 utcTicks = time.Ticks - offsetTicks;
+        if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks) {
+            throw new InvalidDataException("GeneralizedTime is outside the DateTime range after applying the UTC offset.");
+        }
+
+        return new DateTime(utcTicks, DateTimeKind.Utc);
     }
-    
+
     /// <summary>
     /// Adjusts the specified <see cref="DateTime"/> to align with the provided <see cref="TimeZoneInfo"/>.
     /// </summary>
@@ -60,106 +135,47 @@ static class DateTimeUtils {
 
         return TimeZoneInfo.ConvertTimeToUtc(dateTime, zone);
     }
-    static DateTime extractDateTime(String strValue, Boolean allowTimeZone, Boolean allowFractions) {
-        Boolean hasZone = tryExtractZoneShift(strValue, out Int32 hours, out Int32 minutes, out Int32 zoneDelimiter);
-        if (hasZone && !allowTimeZone) {
-            throw new InvalidDataException("ASN.1 DateTime has time zone information, but time zone is not allowed.");
-        }
-        Boolean hasFractions = tryExtractFractions(strValue, zoneDelimiter, out Int32 msDelimiter, out Int32 milliseconds);
-        if (hasFractions && !allowFractions) {
-            throw new InvalidDataException("ASN.1 DateTime has time fractions, but time fractions are not allowed.");
+    static DateTime parseDateTime(String text, String format) {
+        if (!DateTime.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime time)) {
+            throw new InvalidDataException("ASN.1 time contains an invalid date or time.");
         }
 
-        DateTime retValue = extractDateTime(strValue, msDelimiter, zoneDelimiter);
-        if (hasZone) {
-            TimeZoneInfo zone = bindZone(hours, minutes);
-            retValue = TimeZoneInfo.ConvertTimeToUtc(retValue, zone).ToLocalTime();
-        } else {
-            retValue = DateTime.SpecifyKind(retValue, DateTimeKind.Utc).ToLocalTime();
-        }
-        retValue = retValue.AddMilliseconds(milliseconds);
-
-        return retValue;
+        return time;
     }
-    static DateTime extractDateTime(String strValue, Int32 msDelimiter, Int32 zoneDelimiter) {
-        String rawString;
-        if (msDelimiter < 0 && zoneDelimiter < 0) {
-            // Zulu time zone, no milliseconds
-            rawString = strValue;
-        } else if (msDelimiter < 0) {
-            // Custom time zone, no milliseconds
-            rawString = strValue.Substring(0, zoneDelimiter);
-        } else {
-            // Milliseconds
-            rawString = strValue.Substring(0, msDelimiter);
+    static Int64 parseOffset(String text, Int32 start) {
+        Int32 length = text.Length - start;
+        if (length is not (3 or 5)) {
+            throw new InvalidDataException("GeneralizedTime offset must have the format +-HH or +-HHmm.");
         }
 
-        return rawString.Length switch {
-            12 => parseExactUtc(rawString, UTCFormat),
-            14 => DateTime.ParseExact(rawString, GtFormat, CultureInfo.InvariantCulture),
-            _ => throw new ArgumentException("Time zone suffix is not valid.")
-        };
-    }
-    static Boolean tryExtractZoneShift(String strValue, out Int32 hours, out Int32 minutes, out Int32 delimiterIndex) {
-        if (strValue.EndsWith("Z")) {
-            delimiterIndex = strValue.IndexOf('Z');
-            hours = minutes = 0;
-            return false;
+        Int32 hours = 10 * parseDigit(text[start + 1]) + parseDigit(text[start + 2]);
+        Int32 minutes = length == 5 ? 10 * parseDigit(text[start + 3]) + parseDigit(text[start + 4]) : 0;
+        if (hours > 23 || minutes > 59) {
+            throw new InvalidDataException("GeneralizedTime contains an invalid UTC offset.");
         }
 
-        if (strValue.Contains('+')) {
-            delimiterIndex = strValue.IndexOf('+');
-            hours = Int32.Parse(strValue.Substring(delimiterIndex, 3));
-        } else if (strValue.Contains('-')) {
-            delimiterIndex = strValue.IndexOf('-');
-            hours = -Int32.Parse(strValue.Substring(delimiterIndex, 3));
-        } else {
-            throw new InvalidDataException("ASN.1 DateTime has missing time zone identifier.");
+        Int64 ticks = hours * TimeSpan.TicksPerHour + minutes * TimeSpan.TicksPerMinute;
+        return text[start] == '-' ? -ticks : ticks;
+    }
+    static Int64 parseFraction(String text, Int32 start, Int32 end, Int64 unitTicks) {
+        if (start >= end) {
+            throw new InvalidDataException("GeneralizedTime contains an empty or misplaced fraction.");
         }
-        minutes = strValue.Length > delimiterIndex + 3
-            ? -Int32.Parse(strValue.Substring(delimiterIndex + 3, 2))
-            : 0;
 
-        return true;
-    }
-    static Boolean tryExtractFractions(String strValue, Int32 zoneDelimiter, out Int32 msDelimiter, out Int32 milliseconds) {
-        msDelimiter = -1;
-        milliseconds = 0;
-        if (!strValue.Contains(".")) {
-            return false;
+        // Work from the least significant digit to truncate to ticks without rounding or overflow.
+        Int64 ticks = 0;
+        for (Int32 index = end - 1; index >= start; index--) {
+            ticks = (parseDigit(text[index]) * unitTicks + ticks) / 10;
         }
-        msDelimiter = strValue.IndexOf('.');
-        Int32 precisionLength = zoneDelimiter > 0
-            ? zoneDelimiter - msDelimiter - 1
-            : strValue.Length - msDelimiter - 1;
-        // milliseconds decimal part
-        Int32 msNumber = Int32.Parse(strValue.Substring(msDelimiter + 1, precisionLength));
-        // if precision length is 1, then msNumber represents milliseconds * 100
-        // if precision length is 2, then msNumber represents milliseconds * 10
-        // if precision length is 3, then msNumber represents milliseconds * 1
-        // we can get this by: 100 * msNumber / 10 ^ precisionLength
-        milliseconds = (Int32)(msNumber / Math.Pow(10, precisionLength) * 1000);
 
-        return true;
+        return ticks;
     }
-    static DateTime parseExactUtc(String strValue, params String[] format) {
-        // fix: .NET 'yy' format works in range between 1930-2030. As per RFC5280,
-        // dates must be between 1950-2049. In .NET, years between 30 and 50 are treated
-        // as 1930-1950, while it should be 2030-2050. So, fix the range between 30 and 50
-        // by adding a century.
-        var dateTime = DateTime.ParseExact(strValue, format, CultureInfo.InvariantCulture, DateTimeStyles.None);
-        // not inclusive. Starting with 2050, GeneralizedTime is used, so 50+ values will go
-        // to 21st century as in .NET
-        if (dateTime.Year < 1950) {
-            dateTime = dateTime.AddYears(100);
+    static Int32 parseDigit(Char character) {
+        if (character is < '0' or > '9') {
+            throw new InvalidDataException("GeneralizedTime contains a non-digit in its fraction or UTC offset.");
         }
-        return dateTime;
-    }
-    static TimeZoneInfo bindZone(Int32 hours, Int32 minutes) {
-        foreach (TimeZoneInfo zone in TimeZoneInfo.GetSystemTimeZones().Where(zone => zone.BaseUtcOffset.Hours == hours && zone.BaseUtcOffset.Minutes == minutes)) {
-            return zone;
-        }
-        return TimeZoneInfo.FindSystemTimeZoneById("Greenwich Standard Time");
+
+        return character - '0';
     }
 
     #region Constants
