@@ -5,11 +5,21 @@ using System.Text;
 namespace SysadminsLV.Asn1Parser.Universal;
 /// <summary>
 /// Represents an ASN.1 <strong>VideotexString</strong> data type.
-/// The ASN.1 VideotexString type supports T.100/T.101 characters. This type is no longer used.
+/// This implementation supports the initial ISO-IR 102 graphic set, SPACE, and DELETE.
 /// </summary>
+/// <remarks>Control sets and ISO/IEC 2022 escape sequences are unsupported.</remarks>
 public sealed class Asn1VideotexString : Asn1String {
     const Asn1Type TYPE = Asn1Type.VideotexString;
-    static readonly Encoding _ascii = Encoding.GetEncoding("us-ascii", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+    const Int32 FIRST_CODE = 0x20;
+    // ISO-IR 102 (RFC 1345, T.61-7bit), plus SPACE and DELETE.
+    // Each row starts at the indicated byte value. NUL marks an unassigned position.
+    const String CHARACTERS =
+        " !\"#\u00A4%&'()*+,-./" +  // 0x20
+        "0123456789:;<=>?" +        // 0x30
+        "@ABCDEFGHIJKLMNO" +        // 0x40
+        "PQRSTUVWXYZ[\0]\0_" +      // 0x50
+        "\0abcdefghijklmno" +       // 0x60
+        "pqrstuvwxyz\0|\0\0\u007F"; // 0x70
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1VideotexString</strong> class from an <see cref="Asn1Reader"/>
@@ -20,7 +30,7 @@ public sealed class Asn1VideotexString : Asn1String {
     /// Current position in the <strong>ASN.1</strong> object is not <strong>VideotexString</strong> data type.
     /// </exception>
     /// <exception cref="InvalidDataException">
-    /// Input data contains invalid VideotexString character.
+    /// The payload contains a byte outside the supported repertoire.
     /// </exception>
     public Asn1VideotexString(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
@@ -31,27 +41,30 @@ public sealed class Asn1VideotexString : Asn1String {
     /// <strong>rawData</strong> is not <strong>VideotexString</strong> data type.
     /// </exception>
     /// <exception cref="InvalidDataException">
-    /// Input data contains invalid VideotexString character.
+    /// The payload contains a byte outside the supported repertoire.
     /// </exception>
     public Asn1VideotexString(ReadOnlyMemory<Byte> rawData) : base(new Asn1Reader(rawData), TYPE) { }
     /// <summary>
-    /// Initializes a new instance of the <strong>Asn1VideotexString</strong> class from a string using ASCII encoding.
+    /// Initializes a new instance of the <strong>Asn1VideotexString</strong> class from a string.
     /// </summary>
     /// <param name="inputString">The string to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
     /// <exception cref="InvalidDataException">
-    /// <paramref name="inputString"/> contains characters outside the supported ASCII range.
+    /// <paramref name="inputString"/> contains characters outside the supported repertoire.
     /// </exception>
     public Asn1VideotexString(String inputString) : base(TYPE) {
         if (inputString is null) {
             throw new ArgumentNullException(nameof(inputString));
         }
 
-        Byte[] payload;
-        try {
-            payload = _ascii.GetBytes(inputString);
-        } catch (EncoderFallbackException e) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE), e);
+        Byte[] payload = new Byte[inputString.Length];
+        for (Int32 i = 0; i < inputString.Length; i++) {
+            Char character = inputString[i];
+            Int32 index = CHARACTERS.IndexOf(character);
+            if (index < 0 || character == '\0') {
+                throw new InvalidDataException(String.Format(InvalidType, TYPE));
+            }
+            payload[i] = (Byte)(FIRST_CODE + index);
         }
 
         Initialize(Asn1Utils.EncodeAsReader(payload, TYPE));
@@ -59,8 +72,12 @@ public sealed class Asn1VideotexString : Asn1String {
     }
     protected override String Decode(ReadOnlySpan<Byte> payload) {
         var sb = new StringBuilder(payload.Length);
-        foreach (Byte b in payload) {
-            sb.Append((Char)b);
+        foreach (Byte code in payload) {
+            Int32 index = code - FIRST_CODE;
+            if (index < 0 || index >= CHARACTERS.Length || CHARACTERS[index] == '\0') {
+                throw new InvalidDataException(String.Format(InvalidType, TYPE));
+            }
+            sb.Append(CHARACTERS[index]);
         }
 
         return sb.ToString();
