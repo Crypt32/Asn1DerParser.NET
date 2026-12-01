@@ -50,7 +50,7 @@ public sealed class Asn1BitString : Asn1Universal {
     /// in a current bit string.
     /// </summary>
     /// <param name="valueToEncode">Raw value to encode.</param>
-    /// <param name="unusedBits">A number of unused bits in bit string.</param>
+    /// <param name="unusedBits">Number of unused bits in the final byte. These bits are cleared during encoding.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="unusedBits"/> exceeds seven or is nonzero for an empty value.
     /// </exception>
@@ -82,10 +82,14 @@ public sealed class Asn1BitString : Asn1Universal {
                 "The unused bit count must be between zero and seven and must be zero for an empty value.");
         }
         Value = value.ToArray();
+        if (unusedBits != 0) {
+            Int32 unusedMask = (1 << unusedBits) - 1;
+            Value[Value.Length - 1] = (Byte)(Value[Value.Length - 1] & ~unusedMask);
+        }
         UnusedBits = unusedBits;
         Span<Byte> v = new Byte[value.Length + 1];
         v[0] = UnusedBits;
-        value.CopyTo(v.Slice(1));
+        Value.AsSpan().CopyTo(v.Slice(1));
         Initialize(Asn1Utils.EncodeAsReader(v, TYPE));
     }
 

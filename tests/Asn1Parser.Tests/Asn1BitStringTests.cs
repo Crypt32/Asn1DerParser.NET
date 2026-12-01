@@ -79,6 +79,19 @@ public class Asn1BitStringTests {
     public void AcceptsNonzeroUnusedBitsInBer() {
         Byte[] raw = [0x03, 0x02, 0x07, 0xff];
         Assert.AreEqual((Byte)7, new Asn1BitString(raw).UnusedBits);
-        Assert.AreSequenceEqual(raw, new Asn1BitString([0xff], (Byte)7).GetRawDataAsMemory().ToArray());
+        Assert.AreSequenceEqual(raw, new Asn1BitString(raw).GetRawDataAsMemory().ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(0, "030300FFA7")]
+    [DataRow(3, "030303FFA0")]
+    [DataRow(7, "030307FF80")]
+    public void ClearsOnlyUnusedBitsWhenEncoding(Int32 unusedBits, String expectedHex) {
+        Byte[] input = [0xff, 0xa7];
+        Byte[] expected = Convert.FromHexString(expectedHex);
+        var bitString = new Asn1BitString(input, (Byte)unusedBits);
+        Assert.AreSequenceEqual(expected, bitString.GetRawDataAsMemory().ToArray());
+        Assert.AreSequenceEqual(expected.AsSpan(3).ToArray(), bitString.GetValue().ToArray());
+        Assert.AreSequenceEqual(new Byte[] { 0xff, 0xa7 }, input);
     }
 }
