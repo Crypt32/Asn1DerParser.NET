@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using SysadminsLV.Asn1Parser.Universal;
 using SysadminsLV.Asn1Parser.Utils;
 
@@ -298,21 +299,17 @@ public class Asn1Reader {
         // 2 -- transitional + tag
         return pPayloadLength + lengthBytes + 2;
     }
-    void moveAndExpectTypes(Func<Boolean> action, params Byte[] expectedTypes) {
-        if (expectedTypes is null) {
-            throw new ArgumentNullException(nameof(expectedTypes));
-        }
-        var set = new HashSet<Byte>();
-        foreach (Byte tag in expectedTypes) {
-            set.Add(tag);
-        }
-        if (!action.Invoke()) {
+    void moveAndExpectTypes(ReadOnlySpan<Byte> expectedTags, Boolean sibling) {
+        if (!(sibling ? MoveNextSibling() : MoveNext())) {
             throw new InvalidDataException("The data is invalid.");
         }
 
-        if (!set.Contains(Tag)) {
-            throw new Asn1InvalidTagException();
+        foreach (Byte tag in expectedTags) {
+            if (tag == Tag) {
+                return;
+            }
         }
+        throw new Asn1InvalidTagException();
     }
 
     /// <summary>
@@ -441,7 +438,7 @@ public class Asn1Reader {
     /// <strong>expectedTags</strong> parameter.
     /// </exception>
     public void MoveNextAndExpectTags(params Byte[] expectedTags) {
-        moveAndExpectTypes(MoveNext, expectedTags);
+        moveAndExpectTypes(expectedTags ?? throw new ArgumentNullException(nameof(expectedTags)), sibling: false);
     }
     /// <summary>
     /// Moves from the current type to the next type in a tree and checks whether the tag number of next type
@@ -463,7 +460,7 @@ public class Asn1Reader {
     /// <strong>expectedTags</strong> parameter.
     /// </exception>
     public void MoveNextAndExpectTags(params Asn1Type[] expectedTags) {
-        moveAndExpectTypes(MoveNext, expectedTags.Select(x => (Byte)x).ToArray());
+        moveAndExpectTypes(MemoryMarshal.AsBytes((expectedTags ?? throw new ArgumentNullException(nameof(expectedTags))).AsSpan()), sibling: false);
     }
     /// <summary>
     /// Moves over current type to the next type at the same level. If the current type is a
@@ -501,7 +498,7 @@ public class Asn1Reader {
     /// specified in the <strong>expectedTags</strong> parameter.
     /// </exception>
     public void MoveNextSiblingAndExpectTags(params Byte[] expectedTags) {
-        moveAndExpectTypes(MoveNextSibling, expectedTags);
+        moveAndExpectTypes(expectedTags ?? throw new ArgumentNullException(nameof(expectedTags)), sibling: true);
     }
     /// <summary>
     /// Moves over current type to the next type at the same level and checks whether the tag number of next type
@@ -523,7 +520,7 @@ public class Asn1Reader {
     /// specified in the <strong>expectedTags</strong> parameter.
     /// </exception>
     public void MoveNextSiblingAndExpectTags(params Asn1Type[] expectedTags) {
-        moveAndExpectTypes(MoveNextSibling, expectedTags.Select(x => (Byte)x).ToArray());
+        moveAndExpectTypes(MemoryMarshal.AsBytes((expectedTags ?? throw new ArgumentNullException(nameof(expectedTags))).AsSpan()), sibling: true);
     }
     /// <summary>
     /// Moves to a specified start offset.
