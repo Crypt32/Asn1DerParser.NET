@@ -1,14 +1,13 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Text;
 using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
 /// <summary>
-/// Represents an ASN.1 <strong>NumericString</strong> data type. NumericString consists of numeric characters
-/// (0-9) and space.
+/// Represents an ASN.1 <strong>NumericString</strong> data type. Its alphabet consists of ASCII digits
+/// (0-9) and the ASCII space (U+0020).
 /// </summary>
 public sealed class Asn1NumericString : Asn1String {
     const Asn1Type TYPE = Asn1Type.NumericString;
@@ -24,9 +23,7 @@ public sealed class Asn1NumericString : Asn1String {
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid NumericString character.
     /// </exception>
-    public Asn1NumericString(Asn1Reader asn) : base(asn, TYPE) {
-        m_decode(asn);
-    }
+    public Asn1NumericString(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1NumericString</strong> from an ASN.1-encoded memory buffer.
     /// </summary>
@@ -41,28 +38,38 @@ public sealed class Asn1NumericString : Asn1String {
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1NumericString</strong> class from a Unicode string.
     /// </summary>
-    /// <param name="inputString">A unicode string to encode.</param>
+    /// <param name="inputString">The string to encode.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid NumericString character.
     /// </exception>
     public Asn1NumericString(String inputString) : base(TYPE) {
-        m_encode(inputString);
-    }
-
-    void m_encode(String inputString) {
-        if (inputString.Any(c => (c < 48 || c > 57) && c != 32)) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+        if (inputString is null) {
+            throw new ArgumentNullException(nameof(inputString));
         }
-        Value = inputString;
-        Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));
-    }
-    void m_decode(Asn1Reader asn) {
-        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
-        foreach (Byte b in payload) {
-            if (b is < 48 or > 57 && b != 32) {
-                throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+        foreach (Char character in inputString) {
+            if (!isNumericCharacter(character)) {
+                throw new InvalidDataException(String.Format(InvalidType, TYPE));
             }
         }
-        Value = Encoding.ASCII.GetString(payload);
+        Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));
+        Value = inputString;
+    }
+
+    protected override Boolean IsValidString(ReadOnlySpan<Byte> value) {
+        foreach (Byte octet in value) {
+            if (!isNumericCharacter(octet)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    protected override String Decode(ReadOnlySpan<Byte> payload) {
+        return Encoding.ASCII.GetString(payload);
+    }
+
+    static Boolean isNumericCharacter(Int32 value) {
+        return value is ' ' or (>= '0' and <= '9');
     }
 }
