@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -7,13 +7,13 @@ using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
 namespace SysadminsLV.Asn1Parser.Universal;
 
 /// <summary>
-/// Represents ASN.1 <strong>VisibleString</strong> data type. VisibleString consist of characters from international
-/// printing character set. International printing character set contains characters starting from 32 and up to 126
-/// codes in ASCII character table.
+/// Represents the ASN.1 <strong>VisibleString</strong> (ISO646String) data type.
+/// Its alphabet consists of ASCII characters U+0020 (space) through U+007E (tilde), inclusive.
 /// </summary>
 public sealed class Asn1VisibleString : Asn1String {
     const Asn1Type TYPE = Asn1Type.VisibleString;
-
+    const Byte MIN_VISIBLE = 0x20;
+    const Byte MAX_VISIBLE = 0x7E;
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1VisibleString</strong> class from an <see cref="Asn1Reader"/>
@@ -26,9 +26,7 @@ public sealed class Asn1VisibleString : Asn1String {
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid VisibleString character.
     /// </exception>
-    public Asn1VisibleString(Asn1Reader asn) : base(asn, TYPE) {
-        m_decode(asn);
-    }
+    public Asn1VisibleString(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1VisibleString</strong> from a ASN.1-encoded memory buffer.
     /// </summary>
@@ -43,28 +41,36 @@ public sealed class Asn1VisibleString : Asn1String {
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1VisibleString</strong> class from a unicode string.
     /// </summary>
-    /// <param name="inputString">A unicode string to encode.</param>
+    /// <param name="inputString">The string to encode.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
     /// <exception cref="InvalidDataException">
     /// <strong>inputString</strong> contains invalid VisibleString characters
     /// </exception>
     public Asn1VisibleString(String inputString) : base(TYPE) {
-        m_encode(inputString);
-    }
-
-    void m_encode(String inputString) {
-        if (inputString.Any(c => c < 32 || c > 126)) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+        if (inputString is null) {
+            throw new ArgumentNullException(nameof(inputString));
+        }
+        if (inputString.Any(c => !isVisibleCharacter(c))) {
+            throw new InvalidDataException(String.Format(InvalidType, TYPE));
         }
         Value = inputString;
         Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));
     }
-    void m_decode(Asn1Reader asn) {
-        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
-        foreach (Byte b in payload) {
-            if (b is < 32 or > 126) {
-                throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+
+    protected override Boolean IsValidString(ReadOnlySpan<Byte> value) {
+        foreach (Byte octet in value) {
+            if (!isVisibleCharacter(octet)) {
+                return false;
             }
         }
-        Value = Encoding.ASCII.GetString(payload);
+        return true;
+    }
+
+    protected override String Decode(ReadOnlySpan<Byte> payload) {
+        return Encoding.ASCII.GetString(payload);
+    }
+
+    static Boolean isVisibleCharacter(Int32 value) {
+        return value is >= MIN_VISIBLE and <= MAX_VISIBLE;
     }
 }
