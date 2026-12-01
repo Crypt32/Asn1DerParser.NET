@@ -77,6 +77,10 @@ public abstract class Asn1String : Asn1Universal {
     /// <summary>
     /// Decodes any ASN.1-encoded binary string into ASN.1 string type instance.
     /// </summary>
+    /// <remarks>
+    /// TeletexString is decoded in .NET compatibility mode. For the strict ISO-IR 102 subset,
+    /// use <see cref="Asn1TeletexString.DecodeStrict(ReadOnlyMemory{Byte})"/>.
+    /// </remarks>
     /// <param name="rawData">Encoded ASN.1 string.</param>
     /// <param name="allowedStringTypes">An optional collection of allowed string allowedStringTypes.</param>
     /// <exception cref="ArgumentNullException">
