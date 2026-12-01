@@ -140,25 +140,15 @@ public static class AsnFormatter {
     /// </returns>
     /// <remarks>
     ///     Method returns <strong>Base64Header</strong> when input string contains
-    ///     <c>-----BEGIN ...-----</c> PEM header and <c>-----END ...-----</c> PEM footer which is not
-    ///     supported by <see cref="EncodingType"/> enumeration.
+    ///     a PEM block whose label is unknown or whose opening and closing labels differ.
+    ///     If the input contains several PEM blocks, the first block with a valid Base64 body determines the format.
     /// </remarks>
     public static EncodingType TestInputString(String input) {
         if (String.IsNullOrWhiteSpace(input)) {
             throw new InvalidDataException("Input string is null or whitespace.");
         }
-        // check for known headers
-        foreach (PemHeader pemHeader in PemHeader.GetPemHeaders()) {
-            if (Base64ToBinaryFormatter.IsBase64Header(input, pemHeader.Header)) {
-                return pemHeader.Encoding;
-            }
-        }
-        // check for any PEM header and footer
-        if (Base64ToBinaryFormatter.IsBase64Header(input, String.Empty, true)) {
-            return EncodingType.Base64Header;
-        }
-        if (Base64ToBinaryFormatter.IsBase64(input)) {
-            return EncodingType.Base64;
+        if (Base64ToBinaryFormatter.TryProbeBase64(input, out Boolean hasHeaders, out ReadOnlySpan<Char> label)) {
+            return hasHeaders ? PemHeader.GetEncoding(label) : EncodingType.Base64;
         }
         Byte[]? rawBytes = HexToBinaryFormatter.FromHexAddr(input);
         if (rawBytes is not null) {
