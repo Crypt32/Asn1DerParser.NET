@@ -9,13 +9,35 @@ namespace SysadminsLV.Asn1Parser;
 static class BinaryToStringFormatter {
     public static String ToHexRaw(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
         String eol = format.GetEndOfLine();
-        var sb = new StringBuilder();
+        Int32 length = checked(rawData.Length * 2 + eol.Length);
+#if NET10_0_OR_GREATER
+        return String.Create(length, new HexRawState(rawData, eol, forceUpperCase), static (destination, state) => {
+            Int32 written;
+            if (state.ForceUpperCase) {
+                _ = Convert.TryToHexString(state.Data, destination, out written);
+            } else {
+                _ = Convert.TryToHexStringLower(state.Data, destination, out written);
+            }
+            state.EndOfLine.AsSpan().CopyTo(destination.Slice(written));
+        });
+#else
+        var sb = new StringBuilder(length);
         foreach (Byte b in rawData) {
             sb.AppendHexOctet(b, forceUpperCase);
         }
-        
+
         return sb.Append(eol).ToString();
+#endif
     }
+
+#if NET10_0_OR_GREATER
+    readonly ref struct HexRawState(ReadOnlySpan<Byte> data, String endOfLine, Boolean forceUpperCase) {
+        public readonly ReadOnlySpan<Byte> Data = data;
+        public readonly String EndOfLine = endOfLine;
+        public readonly Boolean ForceUpperCase = forceUpperCase;
+    }
+#endif
+
     public static String ToHex(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
         var sb = new StringBuilder();
         for (Int32 index = 0; index < rawData.Length; index++) {
