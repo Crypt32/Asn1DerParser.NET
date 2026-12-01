@@ -1,19 +1,17 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
-using SysadminsLV.Asn1Parser.Utils;
 using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
 /// <summary>
-/// Represents an ASN.1 <strong>PrintableString</strong> data type. PrintableString consists of the following
-/// characters: a-z, A-Z, ' () +,-.?:/= and SPACE.
+/// Represents an ASN.1 <strong>PrintableString</strong> data type. Its alphabet consists of ASCII letters,
+/// digits, space, and the punctuation <c>'()+,-./:=?</c>.
 /// </summary>
 public sealed class Asn1PrintableString : Asn1String {
     const Asn1Type TYPE = Asn1Type.PrintableString;
+    const String PUNCTUATION_AND_SPACE = " '()+,-./:=?";
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1PrintableString</strong> class from an <see cref="Asn1Reader"/>
@@ -26,9 +24,7 @@ public sealed class Asn1PrintableString : Asn1String {
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid PrintableString character.
     /// </exception>
-    public Asn1PrintableString(Asn1Reader asn) : base(asn, TYPE) {
-        m_decode(asn);
-    }
+    public Asn1PrintableString(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1PrintableString</strong> from an ASN.1-encoded memory buffer.
     /// </summary>
@@ -41,43 +37,40 @@ public sealed class Asn1PrintableString : Asn1String {
     /// </exception>
     public Asn1PrintableString(ReadOnlyMemory<Byte> rawData) : this(new Asn1Reader(rawData)) { }
     /// <summary>
-    /// Initializes a new instance of the <strong>Asn1PrintableString</strong> class from a string that contains printable characters.
+    /// Initializes a new instance of the <strong>Asn1PrintableString</strong> class from a string.
     /// </summary>
-    /// <param name="inputString">A unicode string to encode.</param>
+    /// <param name="inputString">The string to encode.</param>
     /// <exception cref="InvalidDataException">
-    /// <strong>inputString</strong> contains invalid PrintableString characters
+    /// <paramref name="inputString"/> is null or contains characters outside the PrintableString alphabet.
     /// </exception>
     public Asn1PrintableString(String inputString) : base(TYPE) {
-        m_encode(inputString);
+        if (inputString is null) {
+            throw new InvalidDataException(String.Format(InvalidType, TYPE));
+        }
+        foreach (Char character in inputString) {
+            if (!isPrintableCharacter(character)) {
+                throw new InvalidDataException(String.Format(InvalidType, TYPE));
+            }
+        }
+        Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));
+        Value = inputString;
     }
 
-    void m_encode(String inputString) {
-        if (!testValue(inputString)) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
-        }
-        Value = inputString;
-        Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));
-    }
-    void m_decode(Asn1Reader asn) {
-        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
-        if (!testValue(payload)) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
-        }
-        Value = Encoding.ASCII.GetString(payload);
-    }
-    static Boolean testValue(String str) {
-        List<Byte> alphabet = StringUtils.GetAlphabet(TYPE);
-        try {
-            return str.All(c => alphabet.Contains(Convert.ToByte(c)));
-        } catch { return false; }
-    }
-    static Boolean testValue(ReadOnlySpan<Byte> rawData) {
-        List<Byte> alphabet = StringUtils.GetAlphabet(TYPE);
-        foreach (Byte b in rawData) {
-            if (!alphabet.Contains(b)) {
+    protected override Boolean IsValidString(ReadOnlySpan<Byte> value) {
+        foreach (Byte octet in value) {
+            if (!isPrintableCharacter((Char)octet)) {
                 return false;
             }
         }
         return true;
+    }
+
+    protected override String Decode(ReadOnlySpan<Byte> payload) {
+        return Encoding.ASCII.GetString(payload);
+    }
+
+    static Boolean isPrintableCharacter(Char value) {
+        return value is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9')
+            || PUNCTUATION_AND_SPACE.IndexOf(value) >= 0;
     }
 }
