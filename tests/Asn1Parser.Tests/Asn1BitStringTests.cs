@@ -61,6 +61,21 @@ public class Asn1BitStringTests {
     }
 
     [TestMethod]
+    [DataRow("A000", "030205A0")]
+    [DataRow("A0010000", "030300A001")]
+    [DataRow("0000", "030100")]
+    public void AutoCalculationRemovesAllTrailingZeroBits(String input, String expected) {
+        var bitString = new Asn1BitString(Convert.FromHexString(input), true);
+        Assert.AreSequenceEqual(Convert.FromHexString(expected), bitString.GetRawDataAsMemory().ToArray());
+    }
+
+    [TestMethod]
+    public void ExplicitCountPreservesTheDeclaredBitLength() {
+        var bitString = new Asn1BitString([0xa0, 0x00], (Byte)0);
+        Assert.AreSequenceEqual(Convert.FromHexString("030300A000"), bitString.GetRawDataAsMemory().ToArray());
+    }
+
+    [TestMethod]
     public void AcceptsNonzeroUnusedBitsInBer() {
         Byte[] raw = [0x03, 0x02, 0x07, 0xff];
         Assert.AreEqual((Byte)7, new Asn1BitString(raw).UnusedBits);

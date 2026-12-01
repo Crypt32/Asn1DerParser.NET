@@ -69,9 +69,14 @@ public sealed class Asn1BitString : Asn1Universal {
     public Byte[] Value { get; private set; } = [];
 
     void m_encode(ReadOnlySpan<Byte> value, Boolean calc, Byte unusedBits) {
-        unusedBits = calc
-            ? CalculateUnusedBits(value)
-            : unusedBits;
+        if (calc) {
+            Int32 length = value.Length;
+            while (length > 0 && value[length - 1] == 0) {
+                length--;
+            }
+            value = value.Slice(0, length);
+            unusedBits = CalculateUnusedBits(value);
+        }
         if (!isValidUnusedBitCount(unusedBits, value.Length)) {
             throw new ArgumentOutOfRangeException(nameof(unusedBits), unusedBits,
                 "The unused bit count must be between zero and seven and must be zero for an empty value.");
