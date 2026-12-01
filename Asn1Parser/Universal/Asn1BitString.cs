@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Text;
 
 namespace SysadminsLV.Asn1Parser.Universal;
@@ -18,8 +19,12 @@ public sealed class Asn1BitString : Asn1Universal {
     /// Current position in the <strong>ASN.1</strong> object is not <strong>BIT_STRING</strong> data type.
     /// </exception>
     public Asn1BitString(Asn1Reader asn) : base(asn, TYPE) {
-        UnusedBits = asn[asn.PayloadStartOffset];
-        Value = asn.GetPayloadAsMemory().Slice(1).ToArray();
+        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
+        if (payload.IsEmpty || !isValidUnusedBitCount(payload[0], payload.Length - 1)) {
+            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+        }
+        UnusedBits = payload[0];
+        Value = payload.Slice(1).ToArray();
     }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1BitString</strong> from an ASN.1-encoded memory buffer.
@@ -46,6 +51,9 @@ public sealed class Asn1BitString : Asn1Universal {
     /// </summary>
     /// <param name="valueToEncode">Raw value to encode.</param>
     /// <param name="unusedBits">A number of unused bits in bit string.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="unusedBits"/> exceeds seven or is nonzero for an empty value.
+    /// </exception>
     public Asn1BitString(ReadOnlySpan<Byte> valueToEncode, Byte unusedBits) : base(TYPE) {
         m_encode(valueToEncode, false, unusedBits);
     }
@@ -61,14 +69,23 @@ public sealed class Asn1BitString : Asn1Universal {
     public Byte[] Value { get; private set; } = [];
 
     void m_encode(ReadOnlySpan<Byte> value, Boolean calc, Byte unusedBits) {
-        Value = value.ToArray();
-        UnusedBits = calc
+        unusedBits = calc
             ? CalculateUnusedBits(value)
             : unusedBits;
+        if (!isValidUnusedBitCount(unusedBits, value.Length)) {
+            throw new ArgumentOutOfRangeException(nameof(unusedBits), unusedBits,
+                "The unused bit count must be between zero and seven and must be zero for an empty value.");
+        }
+        Value = value.ToArray();
+        UnusedBits = unusedBits;
         Span<Byte> v = new Byte[value.Length + 1];
         v[0] = UnusedBits;
         value.CopyTo(v.Slice(1));
         Initialize(Asn1Utils.EncodeAsReader(v, TYPE));
+    }
+
+    static Boolean isValidUnusedBitCount(Byte unusedBits, Int32 valueLength) {
+        return unusedBits <= 7 && (valueLength != 0 || unusedBits == 0);
     }
 
     /// <summary>
@@ -95,10 +112,9 @@ public sealed class Asn1BitString : Asn1Universal {
     /// Calculates the number of bits left unused in the final byte of content.
     /// </summary>
     /// <param name="bytes">A byte array to process.</param>
-    /// <returns>The number of unused bits.</returns>
-    /// <exception cref="ArgumentNullException"><strong>bytes</strong> parameter is null reference.</exception>
+    /// <returns>The number of unused bits, or zero if <paramref name="bytes"/> is empty.</returns>
     public static Byte CalculateUnusedBits(ReadOnlySpan<Byte> bytes) {
-        return CalculateUnusedBits(bytes[bytes.Length - 1]); // calculate unused bits based on last byte.
+        return bytes.IsEmpty ? (Byte)0 : CalculateUnusedBits(bytes[bytes.Length - 1]);
     }
     /// <summary>
     /// Calculates the number of bits left unused in the specified byte.

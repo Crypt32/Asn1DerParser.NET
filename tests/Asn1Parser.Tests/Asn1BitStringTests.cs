@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.Asn1Parser.Universal;
 
@@ -32,5 +33,37 @@ public class Asn1BitStringTests {
         Assert.IsTrue(array.AsSpan().Slice(3,1).SequenceEqual(bitString.GetValue().Span));
         Assert.IsTrue(array.AsSpan().Slice(2, 2).SequenceEqual(bitString.GetPayloadAsMemory().Span));
         Assert.IsTrue(array.AsSpan().SequenceEqual(bitString.GetRawDataAsMemory().Span));
+    }
+
+    [TestMethod]
+    [DataRow("0300")]
+    [DataRow("030101")]
+    [DataRow("03020800")]
+    public void RejectsMissingOrInvalidUnusedBitCount(String hex) {
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1BitString(Convert.FromHexString(hex)));
+    }
+
+    [TestMethod]
+    public void RejectsInvalidExplicitUnusedBitCount() {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new Asn1BitString([], (Byte)1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new Asn1BitString([0x00], (Byte)8));
+    }
+
+    [TestMethod]
+    public void EmptyBitStringUsesZeroUnusedBits() {
+        Byte[] raw = [0x03, 0x01, 0x00];
+        var decoded = new Asn1BitString(raw);
+        Assert.AreEqual((Byte)0, decoded.UnusedBits);
+        Assert.IsTrue(decoded.GetValue().IsEmpty);
+        Assert.AreEqual((Byte)0, Asn1BitString.CalculateUnusedBits(ReadOnlySpan<Byte>.Empty));
+        Assert.AreSequenceEqual(raw, new Asn1BitString([], true).GetRawDataAsMemory().ToArray());
+        Assert.AreSequenceEqual(raw, new Asn1BitString([], (Byte)0).GetRawDataAsMemory().ToArray());
+    }
+
+    [TestMethod]
+    public void AcceptsNonzeroUnusedBitsInBer() {
+        Byte[] raw = [0x03, 0x02, 0x07, 0xff];
+        Assert.AreEqual((Byte)7, new Asn1BitString(raw).UnusedBits);
+        Assert.AreSequenceEqual(raw, new Asn1BitString([0xff], (Byte)7).GetRawDataAsMemory().ToArray());
     }
 }
