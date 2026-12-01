@@ -39,7 +39,13 @@ static class BinaryToStringFormatter {
 #endif
 
     public static String ToHex(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
-        var sb = new StringBuilder();
+        String eol = format.GetEndOfLine();
+        Int32 separators = Math.Max(0, rawData.Length - 1);
+        Int32 rowBreaks = separators / 16;
+        Int32 extraSpaces = eol.Length == 0 ? 0 : separators / 8 - rowBreaks;
+        Int32 length = checked(rawData.Length * 2 + separators + extraSpaces
+            + rowBreaks * (Math.Max(1, eol.Length) - 1) + eol.Length);
+        var sb = new StringBuilder(length);
         for (Int32 index = 0; index < rawData.Length; index++) {
             sb.AppendHexOctet(rawData[index], forceUpperCase);
             
@@ -49,28 +55,28 @@ static class BinaryToStringFormatter {
             }
             
             if (index == 0) {
-                sb.Append(" ");
+                sb.Append(' ');
                 continue;
             }
             if ((index + 1) % 16 == 0) {
                 // if current octet is the last octet in a row, append EOL format
                 switch (format) {
                     case EncodingFormat.NOCRLF:
-                        sb.Append(" ");
+                        sb.Append(' ');
                         break;
                     case EncodingFormat.CRLF:
                         sb.Append("\r\n"); break;
                     case EncodingFormat.NOCR:
-                        sb.Append("\n"); break;
+                        sb.Append('\n'); break;
                 }
             } else if ((index + 1) % 8 == 0 && format != EncodingFormat.NOCRLF) {
                 sb.Append("  ");
             } else {
-                sb.Append(" ");
+                sb.Append(' ');
             }
         }
 
-        return sb.Append(format.GetEndOfLine()).ToString();
+        return sb.Append(eol).ToString();
     }
     public static String ToHexAddress(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
         Int32 rowCount = 0;
@@ -98,7 +104,7 @@ static class BinaryToStringFormatter {
             }
 
             if (index == 0) {
-                sb.Append(" ");
+                sb.Append(' ');
                 continue;
             }
 
@@ -109,7 +115,7 @@ static class BinaryToStringFormatter {
                 // if current octet is center octet in a row, append extra space
                 sb.Append("  ");
             } else {
-                sb.Append(" ");
+                sb.Append(' ');
             }
         }
 
@@ -128,7 +134,7 @@ static class BinaryToStringFormatter {
             Boolean isLast = index + 1 == rawData.Length;
 
             if (index == 0) {
-                sb.Append(" ");
+                sb.Append(' ');
                 continue;
             }
             if ((index + 1) % 16 == 0) {
@@ -137,12 +143,12 @@ static class BinaryToStringFormatter {
                 ascii.Clear();
                 if (!isLast) {
                     // if current octet is the last octet in a row, append EOL format
-                    sb.Append(format == EncodingFormat.NOCR ? "\n" : "\r\n");
+                    sb.Append(format == EncodingFormat.NOCR ? '\n' : "\r\n");
                 }
             } else if ((index + 1) % 8 == 0) {
                 sb.Append("  ");
             } else {
-                sb.Append(" ");
+                sb.Append(' ');
             }
             // handle last byte to complete partial ASCII panel.
             if (isLast && ascii.Length > 0) {
@@ -177,7 +183,7 @@ static class BinaryToStringFormatter {
             Boolean isLast = index + 1 == rawData.Length;
 
             if (index == 0) {
-                sb.Append(" ");
+                sb.Append(' ');
                 continue;
             }
             if ((index + 1) % 16 == 0) {
@@ -186,12 +192,12 @@ static class BinaryToStringFormatter {
                 ascii.Clear();
                 if (!isLast) {
                     // if current octet is the last octet in a row, append EOL format
-                    sb.Append(format == EncodingFormat.NOCR ? "\n" : "\r\n");
+                    sb.Append(format == EncodingFormat.NOCR ? '\n' : "\r\n");
                 }
             } else if ((index + 1) % 8 == 0) {
                 sb.Append("  ");
             } else {
-                sb.Append(" ");
+                sb.Append(' ');
             }
             // handle last byte to complete partial ASCII panel.
             if (isLast && ascii.Length > 0) {
