@@ -192,8 +192,8 @@ public class Asn1Builder {
     ///     by their complete encoded representation (lexicographic ordering of DER encodings).
     /// </remarks>
     public Asn1Builder AddSet(ReadOnlySpan<Byte> value) {
-        ReadOnlyMemory<Byte> sortedElements = sortSetElements(new ReadOnlyMemory<Byte>(value.ToArray()));
-        _rawData.Add(Asn1Utils.Encode(sortedElements.Span, 0x31));
+        ReadOnlySpan<Byte> sortedElements = sortSetElements(value);
+        _rawData.Add(Asn1Utils.Encode(sortedElements, 0x31));
 
         return this;
     }
@@ -557,8 +557,8 @@ public class Asn1Builder {
             throw new ArgumentNullException(nameof(selector));
         }
         Asn1Builder b = selector(new Asn1Builder());
-        ReadOnlyMemory<Byte> sortedElements = sortSetElements(b.GetRawData());
-        _rawData.Add(Asn1Utils.Encode(sortedElements.Span, 0x31));
+        ReadOnlySpan<Byte> sortedElements = sortSetElements(b.GetRawData());
+        _rawData.Add(Asn1Utils.Encode(sortedElements, 0x31));
         return this;
     }
     /// <summary>
@@ -655,17 +655,15 @@ public class Asn1Builder {
     }
 
     // Helper method to sort SET elements according to DER canonical ordering
-    static ReadOnlyMemory<Byte> sortSetElements(ReadOnlyMemory<Byte> rawElements) {
+    static ReadOnlySpan<Byte> sortSetElements(ReadOnlySpan<Byte> rawElements) {
         if (rawElements.Length == 0) {
             return rawElements;
         }
 
         // rawElements is unencoded content (concatenated children without TL wrapper)
-        // Temporarily wrap in SEQUENCE to parse individual elements
-        ReadOnlyMemory<Byte> tempSequence = Asn1Utils.Encode(rawElements.Span, 0x30);
-
+        // Temporarily wrap in SEQUENCE to parse individual elements.
         var elements = new List<ReadOnlyMemory<Byte>>();
-        var reader = new Asn1Reader(tempSequence);
+        Asn1Reader reader = Asn1Utils.EncodeAsReader(rawElements, 0x30);
 
         if (!reader.IsConstructed || reader.GetNestedNodeCount() == 0) {
             // No children to sort

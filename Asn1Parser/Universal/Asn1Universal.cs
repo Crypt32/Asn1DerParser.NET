@@ -135,14 +135,14 @@ public abstract class Asn1Universal {
     /// <summary>
     /// Gets the full tag raw data, including header and payload information.
     /// </summary>
-    /// <returns>ASN.1-encoded type as span.</returns>
+    /// <returns>A read-only slice containing the tag, length bytes, and payload.</returns>
     public ReadOnlyMemory<Byte> GetRawDataAsMemory() {
         return asnReader!.GetTagRawDataAsMemory();
     }
     /// <summary>
     /// Gets the memory buffer that holds tag payload, excluding tag and length bytes.
     /// </summary>
-    /// <returns>Raw payload value excluding tag and length bytes.</returns>
+    /// <returns>A read-only slice containing the payload.</returns>
     public ReadOnlyMemory<Byte> GetPayloadAsMemory() {
         return asnReader!.GetPayloadAsMemory();
     }

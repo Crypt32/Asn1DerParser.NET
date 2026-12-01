@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.IO;
+using System.Threading;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
@@ -8,6 +9,7 @@ namespace SysadminsLV.Asn1Parser.Universal;
 /// </summary>
 public sealed class Asn1OctetString : Asn1Universal {
     const Asn1Type TYPE = Asn1Type.OCTET_STRING;
+    Byte[]? value;
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1NumericString</strong> class from an <see cref="Asn1Reader"/>
@@ -20,9 +22,7 @@ public sealed class Asn1OctetString : Asn1Universal {
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid NumericString character.
     /// </exception>
-    public Asn1OctetString(Asn1Reader asn) : base(asn, TYPE) {
-        Value = asn.GetPayload();
-    }
+    public Asn1OctetString(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1NumericString</strong> from a ASN.1-encoded memory buffer.
     /// </summary>
@@ -40,24 +40,28 @@ public sealed class Asn1OctetString : Asn1Universal {
             if (asn.Tag != Tag) {
                 throw new Asn1InvalidTagException(String.Format(InvalidType, TYPE.ToString()));
             }
-            Value = asn.GetPayload();
             Initialize(asn);
         } else {
-            Value = rawData.ToArray();
             Initialize(Asn1Utils.EncodeAsReader(rawData.Span, TYPE));
         }
     }
 
     /// <summary>
-    /// Gets value associated with the current object.
+    /// Gets a mutable copy of the value. Subsequent calls return the same array.
     /// </summary>
     [Obsolete("Use 'GetValue()' method instead.")]
-    public Byte[] Value { get; private set; }
+    public Byte[] Value => Volatile.Read(ref value) ?? getValueCopy();
+
+    Byte[] getValueCopy() {
+        Byte[] copy = GetValue().ToArray();
+        return Interlocked.CompareExchange(ref value, copy, null) ?? copy;
+    }
 
     /// <summary>
     /// Gets value associated with the current object.
     /// </summary>
+    /// <returns>A read-only slice of the internal buffer containing the payload.</returns>
     public ReadOnlyMemory<Byte> GetValue() {
-        return GetInternalReader().GetPayloadAsMemory();
+        return GetPayloadAsMemory();
     }
 }
