@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -7,11 +7,12 @@ using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
 namespace SysadminsLV.Asn1Parser.Universal;
 
 /// <summary>
-/// Represents an ASN.1 <strong>IA5String</strong> data type. IA5String contains characters
-/// from International ASCII character (International Alphabet 5) set.
+/// Represents an ASN.1 <strong>IA5String</strong> data type. Its alphabet is the full ASCII
+/// repertoire (U+0000 through U+007F), including control characters.
 /// </summary>
 public sealed class Asn1IA5String : Asn1String {
     const Asn1Type TYPE = Asn1Type.IA5String;
+    const Byte MAX_ASCII = 0x7F;
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1IA5String</strong> class from an <see cref="Asn1Reader"/>
@@ -24,9 +25,7 @@ public sealed class Asn1IA5String : Asn1String {
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid IA5String character.
     /// </exception>
-    public Asn1IA5String(Asn1Reader asn) : base(asn, TYPE) {
-        m_decode(asn);
-    }
+    public Asn1IA5String(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1IA5String</strong> from a ASN.1-encoded memory buffer.
     /// </summary>
@@ -41,28 +40,31 @@ public sealed class Asn1IA5String : Asn1String {
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1IA5String</strong> class from a Unicode string.
     /// </summary>
-    /// <param name="inputString">A unicode string to encode.</param>
+    /// <param name="inputString">The string to encode.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid IA5String character.
     /// </exception>
     public Asn1IA5String(String inputString) : base(TYPE) {
-        m_encode(inputString);
-    }
-
-    void m_encode(String inputString) {
-        if (inputString.Any(c => c > 127)) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+        if (inputString is null) {
+            throw new ArgumentNullException(nameof(inputString));
+        }
+        if (inputString.Any(c => c > MAX_ASCII)) {
+            throw new InvalidDataException(String.Format(InvalidType, TYPE));
         }
         Value = inputString;
         Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));
     }
-    void m_decode(Asn1Reader asn) {
-        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
-        foreach (Byte b in payload) {
-            if (b > 127) {
-                throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+    protected override Boolean IsValidString(ReadOnlySpan<Byte> value) {
+        foreach (Byte octet in value) {
+            if (octet > MAX_ASCII) {
+                return false;
             }
         }
-        Value = Encoding.ASCII.GetString(payload);
+        return true;
+    }
+
+    protected override String Decode(ReadOnlySpan<Byte> payload) {
+        return Encoding.ASCII.GetString(payload);
     }
 }
