@@ -26,27 +26,34 @@ public static class Asn1Utils {
     /// <param name="payloadLength">A projected tag length.</param>
     /// <returns>Encoded tag length header. Return value do not contain tag and payload.</returns>
     public static Byte[] GetLengthBytes(Int32 payloadLength) {
+        Byte[] result = new Byte[GetLengthByteCount(payloadLength)];
+        WriteLengthBytes(payloadLength, result);
+        return result;
+    }
+
+    internal static Int32 GetLengthByteCount(Int32 payloadLength) {
         if (payloadLength < 128) {
-            return [(Byte)payloadLength];
+            return 1;
         }
-        Byte[] lenBytes = new Byte[4];
-        Int32 num = payloadLength;
-        Int32 counter = 0;
-        while (num >= 256) {
-            lenBytes[counter] = (Byte)(num & 255);
-            num >>= 8;
-            counter++;
+        Int32 length = 2;
+        while (payloadLength >= 256) {
+            payloadLength >>= 8;
+            length++;
         }
-        // 3 is: len byte and enclosing tag
-        Byte[] retValue = new Byte[2 + counter];
-        retValue[0] = (Byte)(129 + counter);
-        retValue[1] = (Byte)num;
-        Int32 n = 2;
-        for (Int32 i = counter - 1; i >= 0; i--) {
-            retValue[n] = lenBytes[i];
-            n++;
+        return length;
+    }
+
+    // The destination is the exact length field, including the long-form prefix.
+    internal static void WriteLengthBytes(Int32 payloadLength, Span<Byte> destination) {
+        if (destination.Length == 1) {
+            destination[0] = (Byte)payloadLength;
+            return;
         }
-        return retValue;
+        destination[0] = (Byte)(0x80 | (destination.Length - 1));
+        for (Int32 i = destination.Length - 1; i > 0; i--) {
+            destination[i] = (Byte)(payloadLength & 0xff);
+            payloadLength >>= 8;
+        }
     }
     /// <summary>
     /// Calculates the ASN.1 payload length from a given ASN.1 length header.
@@ -107,25 +114,13 @@ public static class Asn1Utils {
     /// <returns>Wrapped encoded byte array.</returns>
     /// <remarks>If <strong>rawData</strong> is null, an empty tag is encoded.</remarks>
     public static Byte[] Encode(ReadOnlySpan<Byte> rawData, Byte enclosingTag) {
-        if (rawData.Length == 0) {
-            return [enclosingTag, 0];
-        }
-        ReadOnlySpan<Byte> pbHeader = GetLengthBytes(rawData.Length);
-        // copy T component to destination array.
-        Byte[] retValue = new Byte[1 + pbHeader.Length + rawData.Length];
-        // copy L component to destination array
-        retValue[0] = enclosingTag;
-        Int32 shift = 1;
-        for (Int32 i = 0; i < pbHeader.Length; i++) {
-            retValue[i + shift] = pbHeader[i];
-        }
-        shift += pbHeader.Length;
-        // copy V component to destination array
-        for (Int32 i = 0; i < rawData.Length; i++) {
-            retValue[i + shift] = rawData[i];
-        }
-        
-        return retValue;
+        Int32 lengthByteCount = GetLengthByteCount(rawData.Length);
+        Int32 headerLength = 1 + lengthByteCount;
+        Byte[] result = new Byte[headerLength + rawData.Length];
+        result[0] = enclosingTag;
+        WriteLengthBytes(rawData.Length, result.AsSpan(1, lengthByteCount));
+        rawData.CopyTo(result.AsSpan(headerLength));
+        return result;
     }
     /// <summary>
     /// Wraps encoded data to an ASN.1 type/structure.
