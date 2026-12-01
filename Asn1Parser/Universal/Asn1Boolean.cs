@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
@@ -45,6 +46,10 @@ public sealed class Asn1Boolean : Asn1Universal {
         Initialize(Asn1Utils.EncodeAsReader([value], TYPE));
     }
     void m_decode(Asn1Reader asn) {
-        Value = asn[asn.PayloadStartOffset] > 0;
+        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
+        if (payload.Length != 1 || payload[0] is not (0x00 or 0xff)) {
+            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+        }
+        Value = payload[0] == 0xff;
     }
 }
