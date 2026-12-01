@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 
 namespace SysadminsLV.Asn1Parser;
@@ -144,22 +144,23 @@ public static class AsnFormatter {
     ///     supported by <see cref="EncodingType"/> enumeration.
     /// </remarks>
     public static EncodingType TestInputString(String input) {
-        Byte[]? rawBytes;
+        if (String.IsNullOrWhiteSpace(input)) {
+            throw new InvalidDataException("Input string is null or whitespace.");
+        }
+        // check for known headers
         foreach (PemHeader pemHeader in PemHeader.GetPemHeaders()) {
-            rawBytes = Base64ToBinaryFormatter.FromBase64Header(input, pemHeader.Header);
-            if (rawBytes is not null) {
+            if (Base64ToBinaryFormatter.IsBase64Header(input, pemHeader.Header)) {
                 return pemHeader.Encoding;
             }
         }
-        rawBytes = Base64ToBinaryFormatter.FromBase64Header(input, String.Empty, true);
-        if (rawBytes is not null) {
+        // check for any PEM header and footer
+        if (Base64ToBinaryFormatter.IsBase64Header(input, String.Empty, true)) {
             return EncodingType.Base64Header;
         }
-        rawBytes = Base64ToBinaryFormatter.FromBase64(input);
-        if (rawBytes is not null) {
+        if (Base64ToBinaryFormatter.IsBase64(input)) {
             return EncodingType.Base64;
         }
-        rawBytes = HexToBinaryFormatter.FromHexAddr(input);
+        Byte[]? rawBytes = HexToBinaryFormatter.FromHexAddr(input);
         if (rawBytes is not null) {
             return EncodingType.HexAddress;
         }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace SysadminsLV.Asn1Parser;
 static class Base64ToBinaryFormatter {
@@ -45,6 +45,28 @@ static class Base64ToBinaryFormatter {
     /// </param>
     /// <returns>An array of 8-bit unsigned integers that is equivalent to input, or <c>null</c> if no valid PEM header was found.</returns>
     public static Byte[]? FromBase64Header(String input, String headerName, Boolean skipHeaderValidation = false) {
+        if (!tryGetPemBody(input, headerName, skipHeaderValidation, out ReadOnlySpan<Char> body)) {
+            return null;
+        }
+
+        try {
+            return Convert.FromBase64String(body.ToString());
+        } catch {
+            return null;
+        }
+    }
+
+    public static Boolean IsBase64(String input) {
+        return isBase64Body(input.AsSpan().Trim());
+    }
+
+    public static Boolean IsBase64Header(String input, String headerName, Boolean skipHeaderValidation = false) {
+        return tryGetPemBody(input, headerName, skipHeaderValidation, out ReadOnlySpan<Char> body)
+            && isBase64Body(body);
+    }
+
+    static Boolean tryGetPemBody(String input, String headerName, Boolean skipHeaderValidation, out ReadOnlySpan<Char> body) {
+        body = default;
         String header, footer;
         if (skipHeaderValidation) {
             header = "-----BEGIN ";
@@ -57,7 +79,7 @@ static class Base64ToBinaryFormatter {
         Int32 start = input.IndexOf(header, StringComparison.Ordinal);
         if (start < 0) {
             // if we don't find header, then it is not valid PEM header. End here.
-            return null;
+            return false;
         }
         Int32 headerEndPos = skipHeaderValidation
             // 10 is the length of mandatory '-----BEGIN' header part. Seek after mandatory part and look where
@@ -69,14 +91,37 @@ static class Base64ToBinaryFormatter {
         Int32 footerStartPos = input.IndexOf(footer, headerEndPos, StringComparison.Ordinal);
         if (footerStartPos < 0) {
             // we found PEM header, but no PEM footer, or the order is wrong (footer defined before header)
-            return null;
+            return false;
         }
 
-        try {
-            return Convert.FromBase64String(input.Substring(headerEndPos, footerStartPos - headerEndPos));
-        } catch {
-            return null;
+        body = input.AsSpan(headerEndPos, footerStartPos - headerEndPos);
+        return true;
+    }
+
+    static Boolean isBase64Body(ReadOnlySpan<Char> body) {
+        Int32 digits = 0;
+        Int32 padding = 0;
+        foreach (Char c in body) {
+            if (isBase64Digit(c)) {
+                if (padding != 0) {
+                    return false;
+                }
+                digits++;
+            } else if (c == '=') {
+                if (++padding > 2) {
+                    return false;
+                }
+            } else if (c is not (' ' or '\t' or '\r' or '\n')) {
+                return false;
+            }
         }
+        return ((digits + padding) & 3) == 0;
+    }
+
+    static Boolean isBase64Digit(Char c) {
+        return (UInt32)((c | 0x20) - 'a') <= 25
+            || (UInt32)(c - '0') <= 9
+            || c is '+' or '/';
     }
 
     /// <summary>
