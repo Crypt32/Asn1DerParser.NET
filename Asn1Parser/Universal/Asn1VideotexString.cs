@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 /// <summary>
@@ -10,16 +9,7 @@ namespace SysadminsLV.Asn1Parser.Universal;
 /// <remarks>Control sets and ISO/IEC 2022 escape sequences are unsupported.</remarks>
 public sealed class Asn1VideotexString : Asn1String {
     const Asn1Type TYPE = Asn1Type.VideotexString;
-    const Int32 FIRST_CODE = 0x20;
-    // ISO-IR 102 (RFC 1345, T.61-7bit), plus SPACE and DELETE.
-    // Each row starts at the indicated byte value. NUL marks an unassigned position.
-    const String CHARACTERS =
-        " !\"#\u00A4%&'()*+,-./" +  // 0x20
-        "0123456789:;<=>?" +        // 0x30
-        "@ABCDEFGHIJKLMNO" +        // 0x40
-        "PQRSTUVWXYZ[\0]\0_" +      // 0x50
-        "\0abcdefghijklmno" +       // 0x60
-        "pqrstuvwxyz\0|\0\0\u007F"; // 0x70
+    static readonly String _invalidValueMessage = String.Format(InvalidType, TYPE);
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1VideotexString</strong> class from an <see cref="Asn1Reader"/>
@@ -57,29 +47,10 @@ public sealed class Asn1VideotexString : Asn1String {
             throw new ArgumentNullException(nameof(inputString));
         }
 
-        Byte[] payload = new Byte[inputString.Length];
-        for (Int32 i = 0; i < inputString.Length; i++) {
-            Char character = inputString[i];
-            Int32 index = CHARACTERS.IndexOf(character);
-            if (index < 0 || character == '\0') {
-                throw new InvalidDataException(String.Format(InvalidType, TYPE));
-            }
-            payload[i] = (Byte)(FIRST_CODE + index);
-        }
-
-        Initialize(Asn1Utils.EncodeAsReader(payload, TYPE));
+        Initialize(Asn1Utils.EncodeAsReader(IsoIr102.Encode(inputString, _invalidValueMessage), TYPE));
         Value = inputString;
     }
     protected override String Decode(ReadOnlySpan<Byte> payload) {
-        var sb = new StringBuilder(payload.Length);
-        foreach (Byte code in payload) {
-            Int32 index = code - FIRST_CODE;
-            if (index < 0 || index >= CHARACTERS.Length || CHARACTERS[index] == '\0') {
-                throw new InvalidDataException(String.Format(InvalidType, TYPE));
-            }
-            sb.Append(CHARACTERS[index]);
-        }
-
-        return sb.ToString();
+        return IsoIr102.Decode(payload, _invalidValueMessage);
     }
 }
