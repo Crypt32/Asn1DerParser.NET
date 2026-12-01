@@ -181,52 +181,46 @@ static class BinaryToStringFormatter {
         return sb.Append(format.GetEndOfLine()).ToString();
     }
     public static String ToBase64(ReadOnlySpan<Byte> rawData, EncodingType encoding, EncodingFormat format) {
-        Int32 b64Length = Base64.GetMaxEncodedToUtf8Length(rawData.Length);
-        Span<Byte> base64 = new Byte[b64Length];
-        _ = Base64.EncodeToUtf8(rawData, base64, out _, out _);
-        String eol = format.GetEndOfLine();
-        Int32 rowCount = (Int32)Math.Floor(b64Length / 64d);
-        Int32 eolCount = rowCount * eol.Length + eol.Length;
-        PemHeader? pem = null;
-        switch (encoding) {
-            case EncodingType.Base64:
-                break;
-            default:
-                pem = getPemHeader(encoding);
-                break;
-        }
-        Int32 totalLength = b64Length + eolCount;
-        if (pem is not null) {
-            // total length is a sum of:
-            // - PEM header length + EOL
-            // - main base64 content with EOLs
-            // - PEM footer length + EOL
-            // - final EOL
-            totalLength = totalLength + pem.GetHeader().Length + pem.GetFooter().Length + eol.Length * 2 + 1;
-        }
-        var sb = new StringBuilder(totalLength);
-        // append PEM header if available
-        if (pem is not null) {
-            sb.Append(pem.GetHeader()).Append(eol);
-        }
-        // copy first full lines
-        for (Int32 i = 0; i < rowCount; i++) {
-            for (Int32 j = 0; j < 64; j++) {
-                sb.Append((Char)base64[i * 64 + j]);
-            }
-            sb.Append(eol);
-        }
-        for (Int32 i = rowCount * 64; i < b64Length; i++) {
-            sb.Append((Char)base64[i]);
-        }
-        // append PEM footer if available
-        if (pem is not null) {
-            sb.Append(eol);
-            sb.Append(pem.GetFooter());
-        }
-        sb.Append(eol);
+        const Int32 encodedRowLength = 64;
+        const Int32 inputRowLength = encodedRowLength / 4 * 3;
 
-        return sb.ToString();
+        Int32 b64Length = Base64.GetMaxEncodedToUtf8Length(rawData.Length);
+        String eol = format.GetEndOfLine();
+        PemHeader? pem = encoding == EncodingType.Base64 ? null : getPemHeader(encoding);
+        String? header = pem?.GetHeader();
+        String? footer = pem?.GetFooter();
+
+        Int32 totalLength = checked(b64Length + (b64Length / encodedRowLength + 1) * eol.Length);
+        if (pem is not null) {
+            totalLength = checked(totalLength + header!.Length + footer!.Length + 2 * eol.Length);
+        }
+
+        var sb = new StringBuilder(totalLength);
+        if (pem is not null) {
+            sb.Append(header).Append(eol);
+        }
+
+        Span<Byte> encodedRow = stackalloc Byte[encodedRowLength];
+        Char[] textRow = new Char[encodedRowLength];
+        while (!rawData.IsEmpty) {
+            Int32 inputLength = Math.Min(rawData.Length, inputRowLength);
+            _ = Base64.EncodeToUtf8(rawData.Slice(0, inputLength), encodedRow, out _, out Int32 written);
+            for (Int32 i = 0; i < written; i++) {
+                textRow[i] = (Char)encodedRow[i];
+            }
+
+            sb.Append(textRow, 0, written);
+            if (written == encodedRowLength) {
+                sb.Append(eol);
+            }
+            rawData = rawData.Slice(inputLength);
+        }
+
+        if (pem is not null) {
+            sb.Append(eol).Append(footer);
+        }
+
+        return sb.Append(eol).ToString();
     }
 
     #region string finalizers
