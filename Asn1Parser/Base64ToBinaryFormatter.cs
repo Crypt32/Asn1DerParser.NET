@@ -1,5 +1,9 @@
 using System;
 
+#if NET10_0_OR_GREATER
+using System.Buffers.Text;
+#endif
+
 namespace SysadminsLV.Asn1Parser;
 static class Base64ToBinaryFormatter {
     #region Base64/PEM decoders
@@ -12,7 +16,11 @@ static class Base64ToBinaryFormatter {
     /// <returns>An array of 8-bit unsigned integers that is equivalent to <strong>input</strong>.</returns>
     public static Byte[]? FromBase64(String input) {
         try {
+#if NET10_0_OR_GREATER
+            return decodeBase64(input.AsSpan().Trim());
+#else
             return Convert.FromBase64String(input.Trim());
+#endif
         } catch {
             return null;
         }
@@ -52,11 +60,32 @@ static class Base64ToBinaryFormatter {
         }
 
         try {
+#if NET10_0_OR_GREATER
+            return decodeBase64(body);
+#else
             return Convert.FromBase64String(body.ToString());
+#endif
         } catch {
             return null;
         }
     }
+
+#if NET10_0_OR_GREATER
+    static Byte[]? decodeBase64(ReadOnlySpan<Char> body) {
+        if (!Base64.IsValid(body, out Int32 decodedLength)) {
+            // Convert also accepts nonzero unused bits in the last Base64 quartet.
+            return Convert.FromBase64String(body.ToString());
+        }
+        if (decodedLength == 0) {
+            return [];
+        }
+
+        Byte[] result = new Byte[decodedLength];
+        return Convert.TryFromBase64Chars(body, result, out Int32 written) && written == result.Length
+            ? result
+            : null;
+    }
+#endif
     /// <summary>
     /// Attempts to convert the specified string, which encodes binary data as base64 digits with
     /// or without PEM header and footer, to an equivalent 8-bit unsigned integer array.

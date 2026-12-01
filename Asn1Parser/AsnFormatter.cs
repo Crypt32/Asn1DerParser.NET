@@ -90,7 +90,7 @@ public static class AsnFormatter {
     /// <summary>
     /// Converts previously formatted string back to a byte array.
     /// </summary>
-    /// <param name="input">Formatted string</param>
+    /// <param name="input">Formatted string. Null, empty, or whitespace-only input returns an empty array.</param>
     /// <param name="encoding">Specifies the string encoding</param>
     /// <exception cref="ArgumentException">And invalid encoding is specified.</exception>
     /// <exception cref="InvalidDataException">The string cannot be decoded.</exception>
@@ -104,7 +104,11 @@ public static class AsnFormatter {
     ///     and footer.
     /// </para>
     /// </remarks>
-    public static Byte[] StringToBinary(String input, EncodingType encoding = EncodingType.Base64) {
+    public static Byte[] StringToBinary(String? input, EncodingType encoding = EncodingType.Base64) {
+        if (String.IsNullOrWhiteSpace(input)) {
+            return [];
+        }
+
         Byte[]? rawData;
         if (PemHeader.ContainsEncoding(encoding)) {
             var pemHeader = PemHeader.GetHeader(encoding);
