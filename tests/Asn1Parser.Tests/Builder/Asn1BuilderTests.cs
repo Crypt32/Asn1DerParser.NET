@@ -70,9 +70,9 @@ public class Asn1BuilderTests {
     [TestMethod]
     public void TestBuilderSimple() {
         Asn1Builder builder = BuildTestSimple();
-        ReadOnlyMemory<Byte> encoded = builder.GetEncodedAsMemory();
+        Byte[] encoded = builder.GetEncoded();
 
-        String base64 = Convert.ToBase64String(encoded.Span);
+        String base64 = Convert.ToBase64String(encoded.AsSpan());
         Assert.AreEqual(EXPECTED_ENCODED.Replace("\r\n", null), base64.Replace("\r\n", null));
 
         // read envelope

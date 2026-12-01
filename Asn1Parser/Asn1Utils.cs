@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using SysadminsLV.Asn1Parser.Universal;
@@ -49,14 +49,6 @@ public static class Asn1Utils {
         return retValue;
     }
     /// <summary>
-    /// Generates tag length header for specified size.
-    /// </summary>
-    /// <param name="payloadLength">A projected tag length.</param>
-    /// <returns>Encoded tag length header. Return value do not contain tag and payload.</returns>
-    public static ReadOnlyMemory<Byte> GetLengthBytesAsMemory(Int32 payloadLength) {
-        return GetLengthBytes(payloadLength);
-    }
-    /// <summary>
     /// Calculates the ASN.1 payload length from a given ASN.1 length header.
     /// </summary>
     /// <param name="asnHeader">A byte array that represents ASN.1 length header excluding tag and payload.</param>
@@ -92,7 +84,7 @@ public static class Asn1Utils {
     /// <remarks>If <strong>rawData</strong> is null, an empty tag is encoded.</remarks>
     [Obsolete("Consider the use of other overloads that accept 'ReadOnlySpan' as a parameter.")]
     public static Byte[] Encode(Byte[] rawData, Asn1Type type) {
-        return Encode(rawData.AsSpan(), type).ToArray();
+        return Encode(rawData.AsSpan(), type);
     }
     /// <summary>
     /// Wraps encoded data to an ASN.1 type/structure.
@@ -104,7 +96,7 @@ public static class Asn1Utils {
     /// <remarks>If <strong>rawData</strong> is null, an empty tag is encoded.</remarks>
     [Obsolete("Consider the use of other overloads that accept 'ReadOnlySpan' as a parameter.")]
     public static Byte[] Encode(Byte[] rawData, Byte enclosingTag) {
-        return Encode(rawData.AsSpan(), enclosingTag).ToArray();
+        return Encode(rawData.AsSpan(), enclosingTag);
     }
     /// <summary>
     /// Wraps encoded data to an ASN.1 type/structure.
@@ -114,11 +106,11 @@ public static class Asn1Utils {
     /// <param name="enclosingTag">An enumeration of <see cref="Asn1Type"/> type represented as byte.</param>
     /// <returns>Wrapped encoded byte array.</returns>
     /// <remarks>If <strong>rawData</strong> is null, an empty tag is encoded.</remarks>
-    public static ReadOnlyMemory<Byte> Encode(ReadOnlySpan<Byte> rawData, Byte enclosingTag) {
+    public static Byte[] Encode(ReadOnlySpan<Byte> rawData, Byte enclosingTag) {
         if (rawData.Length == 0) {
-            return new Byte[] { enclosingTag, 0 };
+            return [enclosingTag, 0];
         }
-        ReadOnlySpan<Byte> pbHeader = GetLengthBytesAsMemory(rawData.Length).Span;
+        ReadOnlySpan<Byte> pbHeader = GetLengthBytes(rawData.Length);
         // copy T component to destination array.
         Byte[] retValue = new Byte[1 + pbHeader.Length + rawData.Length];
         // copy L component to destination array
@@ -143,7 +135,7 @@ public static class Asn1Utils {
     /// <param name="type">An enumeration of <see cref="Asn1Type"/>.</param>
     /// <returns>Wrapped encoded byte array.</returns>
     /// <remarks>If <strong>rawData</strong> is null, an empty tag is encoded.</remarks>
-    public static ReadOnlyMemory<Byte> Encode(ReadOnlySpan<Byte> rawData, Asn1Type type) {
+    public static Byte[] Encode(ReadOnlySpan<Byte> rawData, Asn1Type type) {
         return Encode(rawData, (Byte)type);
     }
     /// <summary>

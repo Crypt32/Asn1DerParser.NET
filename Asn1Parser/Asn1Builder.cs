@@ -504,7 +504,7 @@ public class Asn1Builder {
             throw new ArgumentNullException(nameof(selector));
         }
         Asn1Builder b = selector(new Asn1Builder());
-        _rawData.Add(new Asn1BitString(b.GetRawDataAsMemory().Span, 0).GetRawDataAsMemory());
+        _rawData.Add(new Asn1BitString(b.GetRawData().AsSpan(), 0).GetRawDataAsMemory());
         return this;
     }
     /// <summary>
@@ -523,7 +523,7 @@ public class Asn1Builder {
             throw new ArgumentNullException(nameof(selector));
         }
         Asn1Builder b = selector(new Asn1Builder());
-        _rawData.Add(Asn1Utils.Encode(b.GetRawDataAsMemory().Span, (Byte)Asn1Type.OCTET_STRING));
+        _rawData.Add(Asn1Utils.Encode(b.GetRawData().AsSpan(), (Byte)Asn1Type.OCTET_STRING));
         return this;
     }
     /// <summary>
@@ -539,7 +539,7 @@ public class Asn1Builder {
             throw new ArgumentNullException(nameof(selector));
         }
         Asn1Builder b = selector(new Asn1Builder());
-        _rawData.Add(Asn1Utils.Encode(b.GetRawDataAsMemory().Span, 0x30));
+        _rawData.Add(Asn1Utils.Encode(b.GetRawData().AsSpan(), 0x30));
         return this;
     }
     /// <summary>
@@ -559,7 +559,7 @@ public class Asn1Builder {
             throw new ArgumentNullException(nameof(selector));
         }
         Asn1Builder b = selector(new Asn1Builder());
-        ReadOnlyMemory<Byte> sortedElements = sortSetElements(b.GetRawDataAsMemory());
+        ReadOnlyMemory<Byte> sortedElements = sortSetElements(b.GetRawData());
         _rawData.Add(Asn1Utils.Encode(sortedElements.Span, 0x31));
         return this;
     }
@@ -579,7 +579,7 @@ public class Asn1Builder {
             throw new ArgumentNullException(nameof(selector));
         }
         Asn1Builder b = selector(new Asn1Builder());
-        _rawData.Add(Asn1Utils.Encode(b.GetRawDataAsMemory().Span, (Byte)(0xa0 + explicitTag)));
+        _rawData.Add(Asn1Utils.Encode(b.GetRawData().AsSpan(), (Byte)(0xa0 + explicitTag)));
         return this;
     }
 
@@ -647,34 +647,12 @@ public class Asn1Builder {
         return getEncoded(outerTag, true);
     }
     /// <summary>
-    ///     Gets ASN.1-encoded memory that represents current state of builder wrapped using outer ASN.1 type.
-    /// </summary>
-    /// <param name="outerTag">
-    ///     Outer type to wrap current state of builder. Outer type must not be the type that is used in primitive form only.
-    ///     Default outer tag is constructed SEQUENCE (0x30 or decimal 48).
-    /// </param>
-    /// <returns>
-    ///     ASN.1-encoded memory.
-    /// </returns>
-    public ReadOnlyMemory<Byte> GetEncodedAsMemory(Byte outerTag = 0x30) {
-        return getEncoded(outerTag, true);
-    }
-    /// <summary>
     /// Gets an unencoded raw data of the current state of the builder.
     /// </summary>
     /// <returns>
     /// Raw data.
     /// </returns>
     public Byte[] GetRawData() {
-        return getEncoded(0, false);
-    }
-    /// <summary>
-    /// Gets an unencoded raw data of the current state of the builder.
-    /// </summary>
-    /// <returns>
-    /// Raw data.
-    /// </returns>
-    public ReadOnlyMemory<Byte> GetRawDataAsMemory() {
         return getEncoded(0, false);
     }
 

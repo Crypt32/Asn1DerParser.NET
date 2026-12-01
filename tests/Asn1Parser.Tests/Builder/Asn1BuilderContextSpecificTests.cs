@@ -20,7 +20,7 @@ public class Asn1BuilderContextSpecificTests {
     public void TestContextSpecific() {
         Asn1Builder builder = BuildTestContextSpecific();
 
-        ReadOnlyMemory<Byte> encoded = builder.GetEncodedAsMemory();
+        Byte[] encoded = builder.GetEncoded();
         var reader = new Asn1Reader(encoded);
         Assert.AreEqual(reader.Tag, 0x30);
 
