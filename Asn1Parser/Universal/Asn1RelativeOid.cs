@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -82,20 +82,10 @@ public class Asn1RelativeOid : Asn1Universal {
     }
     static String decode(Asn1Reader asn) {
         var SB = new StringBuilder();
-        for (Int32 i = 0; i < asn.PayloadLength; i++) {
-            Int32 pi = asn.PayloadStartOffset + i;
-
-            BigInteger value = 0;
-            Boolean proceed;
-            do {
-                value <<= 7;
-                value += asn[pi] & 0x7f;
-                proceed = (asn[pi] & 0x80) > 0;
-                if (proceed) {
-                    i++;
-                    pi++;
-                }
-            } while (proceed);
+        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
+        Int32 offset = 0;
+        while (offset < payload.Length) {
+            BigInteger value = OidUtils.DecodeOidArc(payload, ref offset);
 
             SB.Append("." + value);
         }

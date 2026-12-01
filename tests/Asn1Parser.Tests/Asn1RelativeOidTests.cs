@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SysadminsLV.Asn1Parser;
 using SysadminsLV.Asn1Parser.Universal;
 
 namespace Asn1Parser.Tests;
@@ -33,6 +35,28 @@ public class Asn1RelativeOidTests {
     [TestMethod, Description("Tests junk oid, should throw")]
     public void TestRelativeOidJunk() {
         Assert.ThrowsExactly<FormatException>(() => testOidBiDirectional("junk", String.Empty));
+    }
+
+    [TestMethod]
+    public void TestArcBelowPowerOf128() {
+        testOidBiDirectional("72057594037927935.0", "DQn/////////fwA=");
+    }
+
+    [TestMethod]
+    public void TestUnterminatedArcBeforeSibling() {
+        var reader = new Asn1Reader(new Byte[] { 0x30, 0x05, 0x0d, 0x01, 0x81, 0x05, 0x00 });
+        Assert.IsTrue(reader.MoveNext());
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1RelativeOid(reader));
+    }
+
+    [TestMethod]
+    public void TestNonMinimalArc() {
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1RelativeOid(new Byte[] { 0x0d, 0x02, 0x80, 0x01 }));
+    }
+
+    [TestMethod]
+    public void TestNegativeArc() {
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1RelativeOid("-1"));
     }
 
     static void testOidBiDirectional(String oidString, String expectedB64) {

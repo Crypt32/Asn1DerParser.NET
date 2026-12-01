@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SysadminsLV.Asn1Parser;
 using SysadminsLV.Asn1Parser.Universal;
 
 namespace Asn1Parser.Tests;
@@ -60,6 +61,28 @@ public class Asn1OidTests {
         testOidBiDirectional("2.176.9.121", "BgSCAAl5");
         // must be 06 04 79 00 09 79
         testOidBiDirectional("2.81.0.9.121", "BgWBIQAJeQ==");
+    }
+
+    [TestMethod]
+    public void TestArcBelowPowerOf128() {
+        testOidBiDirectional("2.72057594037927855.72057594037927935.0", "BhH/////////f/////////9/AA==");
+    }
+
+    [TestMethod]
+    public void TestUnterminatedArcBeforeSibling() {
+        var reader = new Asn1Reader(new Byte[] { 0x30, 0x06, 0x06, 0x02, 0x2a, 0x81, 0x05, 0x00 });
+        Assert.IsTrue(reader.MoveNext());
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier(reader));
+    }
+
+    [TestMethod]
+    public void TestNonMinimalArc() {
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier(new Byte[] { 0x06, 0x02, 0x80, 0x2a }));
+    }
+
+    [TestMethod]
+    public void TestNegativeArc() {
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("2.-1"));
     }
 
     static void testOidBiDirectional(String oidString, String expectedB64) {
