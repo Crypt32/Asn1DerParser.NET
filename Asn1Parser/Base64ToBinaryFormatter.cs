@@ -55,14 +55,67 @@ static class Base64ToBinaryFormatter {
             return null;
         }
     }
+    /// <summary>
+    /// Attempts to determine if the provided input string contains Base64-encoded data, optionally enclosed
+    /// within PEM headers, and extracts the label from the headers if present.
+    /// </summary>
+    /// <param name="input">The input string to analyze for Base64-encoded data.</param>
+    /// <param name="hasHeaders">
+    /// When this method returns, contains <see langword="true"/> if the input contains PEM headers; otherwise, <see langword="false"/>.
+    /// </param>
+    /// <param name="label">
+    /// When this method returns, contains the label extracted from the PEM headers if present; otherwise, contains the default value.
+    /// If <paramref name="hasHeaders"/> is <see langword="true"/>, and this parameter is empty, then the PEM headers are malformed.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> if the input contains valid Base64-encoded data, with or without PEM headers; otherwise, <see langword="false"/>.
+    /// </returns>
+    public static Boolean TryProbeBase64(String input, out Boolean hasHeaders, out ReadOnlySpan<Char> label) {
+        const String begin = "-----BEGIN ";
+        const String end = "-----END ";
+        const String delimiter = "-----";
+        hasHeaders = false;
+        label = default;
+        ReadOnlySpan<Char> remaining = input.AsSpan().TrimStart();
+        ReadOnlySpan<Char> rawBody = remaining.TrimEnd();
+        if (scanBase64Body(rawBody, out Int32 rawLength) && rawLength == rawBody.Length) {
+            return true;
+        }
 
-    public static Boolean IsBase64(String input) {
-        return isBase64Body(input.AsSpan().Trim());
-    }
+        // The Base64 scan stops at or before the first dash, so no PEM marker was skipped.
+        remaining = remaining.Slice(rawLength);
+        while (true) {
+            Int32 beginOffset = remaining.IndexOf(begin.AsSpan());
+            if (beginOffset < 0) {
+                return false;
+            }
+            remaining = remaining.Slice(beginOffset + begin.Length);
+            Int32 labelLength = remaining.IndexOf(delimiter.AsSpan());
+            if (labelLength < 0) {
+                return false;
+            }
+            ReadOnlySpan<Char> beginLabel = remaining.Slice(0, labelLength);
+            remaining = remaining.Slice(labelLength);
+            if (remaining.StartsWith(begin.AsSpan())) {
+                continue;
+            }
+            remaining = remaining.Slice(delimiter.Length);
 
-    public static Boolean IsBase64Header(String input, String headerName, Boolean skipHeaderValidation = false) {
-        return tryGetPemBody(input, headerName, skipHeaderValidation, out ReadOnlySpan<Char> body)
-            && isBase64Body(body);
+            // The scan stops at the closing marker or the first invalid character.
+            Boolean validBody = scanBase64Body(remaining, out Int32 bodyLength);
+            remaining = remaining.Slice(bodyLength);
+            if (!validBody || !remaining.StartsWith(end.AsSpan())) {
+                continue;
+            }
+
+            ReadOnlySpan<Char> footer = remaining.Slice(end.Length);
+            if (footer.StartsWith(beginLabel) && footer.Slice(beginLabel.Length).StartsWith(delimiter.AsSpan())) {
+                label = beginLabel;
+            }
+            hasHeaders = true;
+
+            return true;
+        }
     }
 
     static Boolean tryGetPemBody(String input, String headerName, Boolean skipHeaderValidation, out ReadOnlySpan<Char> body) {
@@ -95,13 +148,15 @@ static class Base64ToBinaryFormatter {
         }
 
         body = input.AsSpan(headerEndPos, footerStartPos - headerEndPos);
+
         return true;
     }
 
-    static Boolean isBase64Body(ReadOnlySpan<Char> body) {
+    static Boolean scanBase64Body(ReadOnlySpan<Char> body, out Int32 length) {
         Int32 digits = 0;
         Int32 padding = 0;
-        foreach (Char c in body) {
+        for (length = 0; length < body.Length; length++) {
+            Char c = body[length];
             if (isBase64Digit(c)) {
                 if (padding != 0) {
                     return false;
@@ -112,7 +167,7 @@ static class Base64ToBinaryFormatter {
                     return false;
                 }
             } else if (c is not (' ' or '\t' or '\r' or '\n')) {
-                return false;
+                break;
             }
         }
         return ((digits + padding) & 3) == 0;

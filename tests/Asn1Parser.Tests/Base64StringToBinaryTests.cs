@@ -96,6 +96,17 @@ public class Base64StringToBinaryTests {
         EncodingType encoding = AsnFormatter.TestInputString(pem);
         Assert.AreEqual(EncodingType.Base64Header, encoding);
     }
+
+    [TestMethod]
+    [DataRow("prefix\n-----BEGIN PRIVATE LABEL-----YQ==-----END PRIVATE LABEL-----\nsuffix", EncodingType.Base64Header)]
+    [DataRow("AAAA-----BEGIN X509 CRL-----YQ==-----END X509 CRL-----", EncodingType.Base64CrlHeader)]
+    [DataRow("Y=Q=-----BEGIN X509 CRL-----YQ==-----END X509 CRL-----", EncodingType.Base64CrlHeader)]
+    [DataRow("-----BEGIN X509 CRL-----YQ==-----END X509 CRL-----\n-----BEGIN CERTIFICATE-----YQ==-----END CERTIFICATE-----", EncodingType.Base64CrlHeader)]
+    [DataRow("-----BEGIN CERTIFICATE-----Y!Q=-----END CERTIFICATE-----\n-----BEGIN X509 CRL-----YQ==-----END X509 CRL-----", EncodingType.Base64CrlHeader)]
+    [DataRow("-----BEGIN CERTIFICATE-----YQ==\n-----BEGIN X509 CRL-----YQ==-----END X509 CRL-----", EncodingType.Base64CrlHeader)]
+    public void TestPemProbingUsesFirstValidBlock(String pem, EncodingType expected) {
+        Assert.AreEqual(expected, AsnFormatter.TestInputString(pem));
+    }
     [TestMethod]
     [DataRow("")]
     [DataRow("Y Q=\r\n=")]
@@ -109,9 +120,13 @@ public class Base64StringToBinaryTests {
     [DataRow("YQ")]
     public void Base64ProbingAgreesWithDecoding(String body) {
         String pem = $"-----BEGIN X509 CRL-----\n{body}\n-----END X509 CRL-----";
-        Assert.AreEqual(
-            canDecodeBase64(body.Trim()),
-            AsnFormatter.TestInputString(body) == EncodingType.Base64);
+        if (String.IsNullOrWhiteSpace(body)) {
+            Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.TestInputString(body));
+        } else {
+            Assert.AreEqual(
+                canDecodeBase64(body.Trim()),
+                AsnFormatter.TestInputString(body) == EncodingType.Base64);
+        }
         Assert.AreEqual(
             canDecodeBase64(body),
             AsnFormatter.TestInputString(pem) == EncodingType.Base64CrlHeader);

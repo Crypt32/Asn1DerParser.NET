@@ -63,8 +63,13 @@ class PemHeader {
     public static PemHeader GetHeader(EncodingType encoding) {
         return _lookupTable[encoding];
     }
-    public static IEnumerable<PemHeader> GetPemHeaders() {
-        return _lookupTable.Values;
+    public static EncodingType GetEncoding(ReadOnlySpan<Char> label) {
+        foreach (PemHeader header in _lookupTable.Values) {
+            if (label.SequenceEqual(header.Header.AsSpan())) {
+                return header.Encoding;
+            }
+        }
+        return EncodingType.Base64Header;
     }
 
     static readonly Dictionary<EncodingType, PemHeader> _lookupTable = new();
