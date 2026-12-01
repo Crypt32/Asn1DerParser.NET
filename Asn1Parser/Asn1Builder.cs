@@ -600,33 +600,21 @@ public class Asn1Builder {
     }
 
     Byte[] getEncoded(Byte outerTag, Boolean includeHeader) {
-        // we do all this complexity to allocate only one buffer of exact required size
-        // and avoid dynamic List<T> resize overhead
         Int32 payloadLength = 0;
         foreach (ReadOnlyMemory<Byte> chunk in _rawData) {
             payloadLength += chunk.Length;
         }
-        Int32 headerLength = 0;
-        Byte[]? header = null;
-        if (includeHeader) {
-            header = Asn1Utils.GetLengthBytes(payloadLength);
-            headerLength = header.Length + 1;
-        }
+        Int32 headerLength = includeHeader ? 1 + Asn1Utils.GetLengthByteCount(payloadLength) : 0;
         Byte[] memory = new Byte[headerLength + payloadLength];
-        Int32 i = 0;
         if (includeHeader) {
             memory[0] = outerTag;
-            for (; i < header!.Length; i++) {
-                memory[i + 1] = header[i];
-            }
-            i++;
+            Asn1Utils.WriteLengthBytes(payloadLength, memory.AsSpan(1, headerLength - 1));
         }
 
+        Int32 offset = headerLength;
         foreach (ReadOnlyMemory<Byte> chunk in _rawData) {
-            foreach (Byte b in chunk.Span) {
-                memory[i] = b;
-                i++;
-            }
+            chunk.Span.CopyTo(memory.AsSpan(offset));
+            offset += chunk.Length;
         }
 
         return memory;
