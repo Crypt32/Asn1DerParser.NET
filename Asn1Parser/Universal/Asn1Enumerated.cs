@@ -17,7 +17,7 @@ public sealed class Asn1Enumerated : Asn1Universal {
     /// </summary>
     /// <param name="asn">Existing <see cref="Asn1Reader"/> object.</param>
     /// <exception cref="Asn1InvalidTagException">
-    /// Current position in the <strong>ASN.1</strong> object is not valid <strong>INTEGER</strong> data type.
+    /// Current position in the <strong>ASN.1</strong> object is not valid <strong>ENUMERATED</strong> data type.
     /// </exception>
     public Asn1Enumerated(Asn1Reader asn) : base(asn, TYPE) {
         m_decode(asn);
@@ -27,7 +27,7 @@ public sealed class Asn1Enumerated : Asn1Universal {
     /// </summary>
     /// <param name="rawData">ASN.1-encoded memory buffer.</param>
     /// <exception cref="Asn1InvalidTagException">
-    /// <strong>rawData</strong> is not valid <strong>INTEGER</strong> data type.
+    /// <strong>rawData</strong> is not valid <strong>ENUMERATED</strong> data type.
     /// </exception>
     public Asn1Enumerated(ReadOnlyMemory<Byte> rawData) : this(new Asn1Reader(rawData)) { }
     /// <summary>
@@ -48,17 +48,8 @@ public sealed class Asn1Enumerated : Asn1Universal {
         Initialize(Asn1Utils.EncodeAsReader(inputInteger.GetAsnBytes(), TYPE));
     }
     void m_decode(Asn1Reader asn) {
-        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
-#if NET8_0_OR_GREATER
-        // BigInteger constructor with isBigEndian parameter (available in .NET 5+)
-        var value = new BigInteger(payload, isUnsigned: true, isBigEndian: true);
-#else
-        // Fallback for .NET Framework: reverse to little-endian
-        Byte[] bytes = payload.ToArray();
-        Array.Reverse(bytes);
-        var value = new BigInteger(bytes);
-#endif
-        if (value > UInt64.MaxValue) {
+        BigInteger value = BigIntegerExtensions.FromAsnBytes(asn.GetPayloadAsMemory().Span);
+        if (value.Sign < 0 || value > UInt64.MaxValue) {
             throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
         }
         Value = (UInt64)value;
