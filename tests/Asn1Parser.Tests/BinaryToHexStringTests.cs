@@ -132,6 +132,13 @@ public class BinaryToHexStringTests {
         Assert.AreEqual("abc0\r\n", AsnFormatter.BinaryToString([0xab, 0xc0]));
     }
 
+    [TestMethod]
+    public void HexAddressCanExceedMinimumWidth() {
+        String actual = AsnFormatter.BinaryToString(new Byte[0x10001], EncodingType.HexAddress);
+        Assert.Contains("\r\nfff0    ", actual);
+        Assert.EndsWith("\r\n10000    00\r\n", actual);
+    }
+
     static TestDataRow<HexTestCaseRow> testDataRow(HexTestCaseRow testCase) {
         return new TestDataRow<HexTestCaseRow>(testCase) { DisplayName = testCase.ToString() };
     }
