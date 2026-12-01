@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.Asn1Parser;
 
@@ -21,6 +21,28 @@ public class BinaryToBase64StringTests {
         _complexRawData = Convert.FromBase64String(_complexBase64);
     }
     
+    [TestMethod]
+    [DataRow(45, "")]
+    [DataRow(46, "\r\n")]
+    [DataRow(47, "\r\n")]
+    [DataRow(48, "\r\n")]
+    [DataRow(49, "")]
+    public void TestBase64AtRowBoundary(Int32 length, String extraEol) {
+        Byte[] input = new Byte[length];
+        for (Int32 i = 0; i < length; i++) {
+            input[i] = (Byte)i;
+        }
+        String body = Convert.ToBase64String(input);
+        if (body.Length > 64) {
+            body = body.Insert(64, "\r\n");
+        }
+
+        Assert.AreEqual(body + extraEol + "\r\n",
+            AsnFormatter.BinaryToString(input, EncodingType.Base64));
+        Assert.AreEqual("-----BEGIN X509 CRL-----\r\n" + body + extraEol + "\r\n-----END X509 CRL-----\r\n",
+            AsnFormatter.BinaryToString(input, EncodingType.Base64CrlHeader));
+    }
+
     [TestMethod]
     public void TestBinaryToBase64WithCRLF() {
         String str = AsnFormatter.BinaryToString(_rawData, EncodingType.Base64);
