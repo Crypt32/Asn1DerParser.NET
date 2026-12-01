@@ -59,12 +59,6 @@ public class Asn1Reader {
         _offsetMap.Add(0, currentPosition);
         decode(rawData, offset, skipCopy);
     }
-    // this constructor is used for clone purposes only.
-    Asn1Reader(ReadOnlyMemory<Byte> rawData, AsnInternalMap position, Int32 childCount) {
-        _rawData = rawData;
-        currentPosition = new AsnInternalMap(position.LevelStart, position.LevelEnd);
-        this.childCount = childCount;
-    }
 
     /// <summary>
     /// Gets current position in the byte array stored in current data source.
@@ -597,27 +591,6 @@ public class Asn1Reader {
     /// <returns>A new instance of <see cref="Asn1Reader"/>.</returns>
     public Asn1Reader GetReader() {
         return new Asn1Reader(GetTagRawDataAsMemory(), 0, true);
-    }
-    /// <summary>
-    /// Returns a cloned instance of current object and current state.
-    /// </summary>
-    /// <returns>A cloned instance of <see cref="Asn1Reader"/>.</returns>
-    public Asn1Reader Clone() {
-        var reader = new Asn1Reader(_rawData, currentPosition, childCount) {
-            Tag = Tag,
-            TagName = TagName,
-            TagLength = TagLength,
-            PayloadStartOffset = PayloadStartOffset,
-            PayloadLength = PayloadLength,
-            NextSiblingOffset = NextSiblingOffset,
-            NextOffset = NextOffset,
-            IsConstructed = IsConstructed
-        };
-        foreach (KeyValuePair<Int64, AsnInternalMap> mapEntry in _offsetMap) {
-            reader._offsetMap.Add(mapEntry.Key, mapEntry.Value);
-        }
-
-        return reader;
     }
     /// <summary>
     /// Recursively processes ASN tree and builds internal offset map.
