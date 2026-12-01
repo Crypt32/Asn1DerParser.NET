@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Security.Cryptography;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.Asn1Parser;
@@ -8,6 +9,24 @@ namespace Asn1Parser.Tests.Builder;
 
 [TestClass]
 public class Asn1BuilderTests {
+    [TestMethod]
+    public void AddTeletexStringSelectsEncodingMode() {
+        const String value = "\u00A4";
+        var builder = Asn1Builder.Create()
+            .AddTeletexString(value)
+            .AddTeletexString(value, strict: false)
+            .AddTeletexString(value, strict: true);
+
+        Assert.AreSequenceEqual(Convert.FromHexString("1402C2A41402C2A4140124"), builder.GetRawData());
+    }
+
+    [TestMethod]
+    public void AddTeletexStringStrictRejectsUnsupportedCharacters() {
+        var builder = Asn1Builder.Create().AddTeletexString("\u00E9");
+        Assert.ThrowsExactly<InvalidDataException>(() => builder.AddTeletexString("\u00E9", strict: true));
+        Assert.AreSequenceEqual(Convert.FromHexString("1402C3A9"), builder.GetRawData());
+    }
+
     const String EXPECTED_ENCODED = """
                                     MIIBGQEB/wEBAAIBBQMCBLADBAACAQEEAgECBAMCAQQFAAYIKwYBBQUHAwEKAQMM
                                     ClVURjhTdHJpbmcNAQUwBgIBAQIBAjADAgEFMQYCAQECAQIxAwIBBRIHNTU1IDU1

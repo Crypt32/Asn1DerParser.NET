@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -232,20 +232,26 @@ public class Asn1Builder {
         return this;
     }
     /// <summary>
-    ///     Adds ASN.1 TeletexString (T61String) value.
+    ///     Adds an ASN.1 TeletexString (T61String) value using the selected encoding mode.
     /// </summary>
-    /// <param name="value">
-    ///     Value to encode.
+    /// <param name="value">Value to encode.</param>
+    /// <param name="strict">
+    ///     <see langword="true"/> uses the initial ISO-IR 102 graphic set, SPACE, and DELETE.
+    ///     <see langword="false"/> (the default) uses UTF-8 for .NET compatibility.
     /// </param>
-    /// <exception cref="ArgumentNullException">
-    ///     <strong>value</strong> parameter is null.
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
+    /// <exception cref="InvalidDataException">
+    ///     Strict mode was selected and <paramref name="value"/> contains a character outside the supported repertoire.
     /// </exception>
     /// <returns>Current instance with added value.</returns>
-    public Asn1Builder AddTeletexString(String value) {
+    public Asn1Builder AddTeletexString(String value, Boolean strict = false) {
         if (value is null) {
             throw new ArgumentNullException(nameof(value));
         }
-        _rawData.Add(new Asn1TeletexString(value).GetRawDataAsMemory());
+        Asn1TeletexString encoded = strict
+            ? Asn1TeletexString.EncodeStrict(value)
+            : new Asn1TeletexString(value);
+        _rawData.Add(encoded.GetRawDataAsMemory());
         return this;
     }
     /// <summary>
