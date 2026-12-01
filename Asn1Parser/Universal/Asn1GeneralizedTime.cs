@@ -39,7 +39,7 @@ public sealed class Asn1GeneralizedTime : Asn1DateTime {
     public Asn1GeneralizedTime(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1GeneralizedTime</strong> class from a memory buffer that
-    /// represents encoded UTC time.
+    /// represents encoded GeneralizedTime.
     /// </summary>
     /// <param name="rawData">ASN.1-encoded memory buffer.</param>
     /// <exception cref="Asn1InvalidTagException">
