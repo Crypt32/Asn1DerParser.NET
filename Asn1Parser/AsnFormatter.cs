@@ -108,19 +108,19 @@ public static class AsnFormatter {
         Byte[]? rawData;
         if (PemHeader.ContainsEncoding(encoding)) {
             var pemHeader = PemHeader.GetHeader(encoding);
-            rawData = StringToBinaryFormatter.FromBase64Header(input, pemHeader.Header);
+            rawData = Base64ToBinaryFormatter.FromBase64Header(input, pemHeader.Header);
         } else {
             rawData = encoding switch {
-                EncodingType.Binary    => StringToBinaryFormatter.FromBinary(input),
-                EncodingType.Base64    => StringToBinaryFormatter.FromBase64(input),
-                EncodingType.Base64Any => StringToBinaryFormatter.FromBase64Any(input),
-                EncodingType.StringAny => StringToBinaryFormatter.FromStringAny(input),
+                EncodingType.Binary    => fromBinary(input),
+                EncodingType.Base64    => Base64ToBinaryFormatter.FromBase64(input),
+                EncodingType.Base64Any => Base64ToBinaryFormatter.FromBase64Any(input),
+                EncodingType.StringAny => fromStringAny(input),
                 EncodingType.Hex
-                    or EncodingType.HexRaw   => StringToBinaryFormatter.FromHex(input),
-                EncodingType.HexAddress      => StringToBinaryFormatter.FromHexAddr(input),
-                EncodingType.HexAscii        => StringToBinaryFormatter.FromHexAscii(input),
-                EncodingType.HexAsciiAddress => StringToBinaryFormatter.FromHexAddrAscii(input),
-                EncodingType.HexAny          => StringToBinaryFormatter.FromHexAny(input),
+                    or EncodingType.HexRaw   => HexToBinaryFormatter.FromHex(input),
+                EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input),
+                EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input),
+                EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input),
+                EncodingType.HexAny          => HexToBinaryFormatter.FromHexAny(input),
                 _                 => throw new ArgumentException("Invalid encoding type is specified.")
             };
         }
@@ -146,32 +146,55 @@ public static class AsnFormatter {
     public static EncodingType TestInputString(String input) {
         Byte[]? rawBytes;
         foreach (PemHeader pemHeader in PemHeader.GetPemHeaders()) {
-            rawBytes = StringToBinaryFormatter.FromBase64Header(input, pemHeader.Header);
+            rawBytes = Base64ToBinaryFormatter.FromBase64Header(input, pemHeader.Header);
             if (rawBytes is not null) {
                 return pemHeader.Encoding;
             }
         }
-        rawBytes = StringToBinaryFormatter.FromBase64Header(input, String.Empty, true);
+        rawBytes = Base64ToBinaryFormatter.FromBase64Header(input, String.Empty, true);
         if (rawBytes is not null) {
             return EncodingType.Base64Header;
         }
-        rawBytes = StringToBinaryFormatter.FromBase64(input);
+        rawBytes = Base64ToBinaryFormatter.FromBase64(input);
         if (rawBytes is not null) {
             return EncodingType.Base64;
         }
-        rawBytes = StringToBinaryFormatter.FromHexAddr(input);
+        rawBytes = HexToBinaryFormatter.FromHexAddr(input);
         if (rawBytes is not null) {
             return EncodingType.HexAddress;
         }
-        rawBytes = StringToBinaryFormatter.FromHexAddrAscii(input);
+        rawBytes = HexToBinaryFormatter.FromHexAddrAscii(input);
         if (rawBytes is not null) {
             return EncodingType.HexAsciiAddress;
         }
-        rawBytes = StringToBinaryFormatter.FromHex(input);
+        rawBytes = HexToBinaryFormatter.FromHex(input);
         if (rawBytes is not null) {
             return EncodingType.Hex;
         }
-        rawBytes = StringToBinaryFormatter.FromHexAscii(input);
+        rawBytes = HexToBinaryFormatter.FromHexAscii(input);
         return rawBytes is not null ? EncodingType.HexAscii : EncodingType.Binary;
+    }
+
+    /// <summary>
+    /// Attempts to convert input string into a 8bit byte array. This method converts each character of input
+    /// string to its 8bit numerical representation.
+    /// </summary>
+    /// <param name="input">String to convert.</param>
+    /// <returns>Decoded byte array. This method returns <c>null</c> if input string contains non-8bit characters.</returns>
+    static Byte[]? fromBinary(String input) {
+        Byte[] rawBytes = new Byte[input.Length];
+        for (Int32 i = 0; i < input.Length; i++) {
+            try {
+                rawBytes[i] = (Byte)input[i];
+            } catch { return null; }
+        }
+        return rawBytes;
+    }
+
+    static Byte[]? fromStringAny(String input) {
+        if (input.Contains("-----BEGIN ")) {
+            return Base64ToBinaryFormatter.FromBase64Header(input, String.Empty, true);
+        }
+        return Base64ToBinaryFormatter.FromBase64(input) ?? fromBinary(input);
     }
 }
