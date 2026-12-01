@@ -4,19 +4,24 @@ using System.Collections.Generic;
 namespace SysadminsLV.Asn1Parser;
 
 class PemHeader {
+    readonly String _beginMarker;
+    readonly String _endMarker;
+
     public PemHeader(String header, EncodingType encoding) {
         Header = header;
         Encoding = encoding;
+        _beginMarker = GetHeaderString(header);
+        _endMarker = GetFooterString(header);
     }
 
     public String Header { get; }
     public EncodingType Encoding { get; }
 
     public String GetHeader() {
-        return GetHeaderString(Header);
+        return _beginMarker;
     }
     public String GetFooter() {
-        return GetFooterString(Header);
+        return _endMarker;
     }
 
     public static readonly PemHeader PEM_HEADER_CERT           = new("CERTIFICATE", EncodingType.PemCert);
