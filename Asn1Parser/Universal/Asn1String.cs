@@ -44,6 +44,12 @@ public abstract class Asn1String : Asn1Universal {
         decode(asn, type);
     }
 
+    private protected delegate String PayloadDecoder(ReadOnlySpan<Byte> payload);
+
+    private protected Asn1String(Asn1Reader asn, Asn1Type type, PayloadDecoder decoder) : base(asn, type) {
+        Value = decoder(asn.GetPayloadAsMemory().Span);
+    }
+
     /// <summary>
     /// Gets value associated with the current object.
     /// </summary>
