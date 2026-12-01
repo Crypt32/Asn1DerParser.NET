@@ -1,17 +1,16 @@
-﻿using System;
+using System;
 using System.IO;
-using System.Linq;
 using System.Text;
 using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
 /// <summary>
-/// Represents an ASN.1 <strong>UTF8String</strong> data type. UTF8String consist of 8-bit encoded characters, including control
-/// characters.
+/// Represents an ASN.1 <strong>UTF8String</strong>, a Unicode string encoded as UTF-8.
 /// </summary>
 public sealed class Asn1UTF8String : Asn1String {
     const Asn1Type TYPE = Asn1Type.UTF8String;
+    static readonly UTF8Encoding _utf8 = new(false, true);
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1UTF8String</strong> class from an <see cref="Asn1Reader"/>
@@ -24,9 +23,7 @@ public sealed class Asn1UTF8String : Asn1String {
     /// <exception cref="InvalidDataException">
     /// Input data contains invalid UTF8String character.
     /// </exception>
-    public Asn1UTF8String(Asn1Reader asn) : base(asn, TYPE) {
-        m_decode(asn);
-    }
+    public Asn1UTF8String(Asn1Reader asn) : base(asn, TYPE) { }
     /// <summary>
     /// Initializes a new instance of <strong>Asn1UTF8String</strong> from an ASN.1-encoded memory buffer.
     /// </summary>
@@ -39,27 +36,34 @@ public sealed class Asn1UTF8String : Asn1String {
     /// </exception>
     public Asn1UTF8String(ReadOnlyMemory<Byte> rawData) : this(new Asn1Reader(rawData)) { }
     /// <summary>
-    /// Initializes a new instance of the <strong>Asn1UTF8String</strong> class from a UTF-8 string.
+    /// Initializes a new instance of the <strong>Asn1UTF8String</strong> class from a .NET string.
     /// </summary>
-    /// <param name="inputString">A unicode string to encode.</param>
+    /// <param name="inputString">The Unicode string to encode.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
     /// <exception cref="InvalidDataException">
-    /// <strong>inputString</strong> contains invalid UTF8String characters
+    /// <paramref name="inputString"/> contains an unpaired UTF-16 surrogate.
     /// </exception>
     public Asn1UTF8String(String inputString) : base(TYPE) {
-        m_encode(inputString);
+        if (inputString is null) {
+            throw new ArgumentNullException(nameof(inputString));
+        }
+
+        Byte[] payload;
+        try {
+            payload = _utf8.GetBytes(inputString);
+        } catch (EncoderFallbackException e) {
+            throw new InvalidDataException(String.Format(InvalidType, TYPE), e);
+        }
+
+        Initialize(Asn1Utils.EncodeAsReader(payload, TYPE));
+        Value = inputString;
     }
 
-    void m_encode(String inputString) {
-        if (!testValue(inputString)) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+    protected override String Decode(ReadOnlySpan<Byte> payload) {
+        try {
+            return _utf8.GetString(payload);
+        } catch (DecoderFallbackException e) {
+            throw new InvalidDataException(String.Format(InvalidType, TYPE), e);
         }
-        Value = inputString;
-        Initialize(Asn1Utils.EncodeAsReader(Encoding.UTF8.GetBytes(inputString).AsMemory().Span, TYPE));
-    }
-    void m_decode(Asn1Reader asn) {
-        Value = Encoding.UTF8.GetString(asn.GetPayloadAsMemory().Span);
-    }
-    static Boolean testValue(String str) {
-        return str.All(x => Convert.ToUInt32(x) <= 255);
     }
 }
