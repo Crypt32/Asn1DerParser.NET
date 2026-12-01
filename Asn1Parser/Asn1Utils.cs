@@ -147,7 +147,7 @@ public static class Asn1Utils {
     /// <returns>ASN.1 reader that represents encoded type.</returns>
     /// <remarks>If <strong>rawData</strong> is null, an empty tag is encoded.</remarks>
     public static Asn1Reader EncodeAsReader(ReadOnlySpan<Byte> rawData, Asn1Type type) {
-        return new Asn1Reader(Encode(rawData, (Byte)type));
+        return Asn1Reader.FromOwnedBuffer(Encode(rawData, (Byte)type));
     }
     /// <summary>
     /// Wraps encoded data to an ASN.1 type/structure and returns ASN.1 reader instance.
@@ -158,7 +158,7 @@ public static class Asn1Utils {
     /// <returns>ASN.1 reader that represents encoded type.</returns>
     /// <remarks>If <strong>rawData</strong> is null, an empty tag is encoded.</remarks>
     public static Asn1Reader EncodeAsReader(ReadOnlySpan<Byte> rawData, Byte enclosingTag) {
-        return new Asn1Reader(Encode(rawData, enclosingTag));
+        return Asn1Reader.FromOwnedBuffer(Encode(rawData, enclosingTag));
     }
     #endregion
 

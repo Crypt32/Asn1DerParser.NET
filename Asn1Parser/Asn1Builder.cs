@@ -390,7 +390,7 @@ public class Asn1Builder {
     /// </exception>
     /// <returns>Current instance with added value.</returns>
     public Asn1Builder AddDerData(ReadOnlySpan<Byte> value) {
-        var asn = new Asn1Reader(value.ToArray());
+        var asn = Asn1Reader.FromOwnedBuffer(value.ToArray());
         asn.BuildOffsetMap();
         _rawData.Add(asn.GetRawDataAsMemory());
         
@@ -446,8 +446,7 @@ public class Asn1Builder {
                 throw new InvalidDataException();
             }
             Byte[] buff = value.ToArray();
-            var asn = new Asn1Reader(buff);
-            asn.BuildOffsetMap();
+            Asn1Reader.FromOwnedBuffer(buff).BuildOffsetMap();
             buff[0] = (Byte)(0x80 + implicitTag);
             _rawData.Add(buff);
         }
@@ -481,8 +480,7 @@ public class Asn1Builder {
             _rawData.Add(Asn1Utils.Encode(value, (Byte)(0xa0 + explicitTag)));
         } else {
             Byte[] buff = value.ToArray();
-            var asn = new Asn1Reader(buff);
-            asn.BuildOffsetMap();
+            Asn1Reader.FromOwnedBuffer(buff).BuildOffsetMap();
             buff[0] = (Byte)(0xa0 + explicitTag);
             _rawData.Add(buff);
         }
