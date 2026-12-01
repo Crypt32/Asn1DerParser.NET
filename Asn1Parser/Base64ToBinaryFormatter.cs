@@ -2,6 +2,8 @@ using System;
 
 namespace SysadminsLV.Asn1Parser;
 static class Base64ToBinaryFormatter {
+    #region Base64/PEM decoders
+
     /// <summary>
     /// Converts the specified string, which encodes binary data as base-64 digits, to
     /// an equivalent 8-bit unsigned integer array.
@@ -55,6 +57,64 @@ static class Base64ToBinaryFormatter {
             return null;
         }
     }
+    /// <summary>
+    /// Attempts to convert the specified string, which encodes binary data as base64 digits with
+    /// or without PEM header and footer, to an equivalent 8-bit unsigned integer array.
+    /// </summary>
+    /// <param name="input">Base64 formatted string with optional PEM header and footer.</param>
+    /// <returns>
+    ///     An array of 8-bit unsigned integers that is equivalent to input, or <c>null</c> if input string doesn't represent
+    ///     valid Base64 or PEM formatted string.
+    /// </returns>
+    public static Byte[]? FromBase64Any(String input) {
+        if (input.Contains("-----BEGIN ")) {
+            // if input string contains PEM begin sequence, then try only Base64 with header and footer
+            // without strict validation.
+            return FromBase64Header(input, String.Empty, true);
+        }
+        // if there is no PEM found, then try raw base64.
+        return FromBase64(input);
+    }
+
+    static Boolean tryGetPemBody(String input, String headerName, Boolean skipHeaderValidation, out ReadOnlySpan<Char> body) {
+        body = default;
+        String header, footer;
+        if (skipHeaderValidation) {
+            header = "-----BEGIN ";
+            footer = "-----END ";
+        } else {
+            header = $"-----BEGIN {headerName.Trim()}-----";
+            footer = $"-----END {headerName.Trim()}-----";
+        }
+        // search for header (uppercase) start position
+        Int32 start = input.IndexOf(header, StringComparison.Ordinal);
+        if (start < 0) {
+            // if we don't find header, then it is not valid PEM header. End here.
+            return false;
+        }
+        Int32 headerEndPos = skipHeaderValidation
+            // 10 is the length of mandatory '-----BEGIN' header part. Seek after mandatory part and look where
+            // terminating 5-dash sequence begins and append the length of 5-dash. This is the end of header and
+            // where body begins.
+            ? input.IndexOf("-----", start + 10, StringComparison.Ordinal) + 5
+            : start + header.Length;
+        // search for footer starting with  header end position. Empty
+        Int32 footerStartPos = input.IndexOf(footer, headerEndPos, StringComparison.Ordinal);
+        if (footerStartPos < 0) {
+            // we found PEM header, but no PEM footer, or the order is wrong (footer defined before header)
+            return false;
+        }
+
+        body = input.AsSpan(headerEndPos, footerStartPos - headerEndPos);
+
+        return true;
+    }
+
+    #endregion
+
+
+    #region Base64/PEM probing
+
     /// <summary>
     /// Attempts to determine if the provided input string contains Base64-encoded data, optionally enclosed
     /// within PEM headers, and extracts the label from the headers if present.
@@ -118,40 +178,6 @@ static class Base64ToBinaryFormatter {
         }
     }
 
-    static Boolean tryGetPemBody(String input, String headerName, Boolean skipHeaderValidation, out ReadOnlySpan<Char> body) {
-        body = default;
-        String header, footer;
-        if (skipHeaderValidation) {
-            header = "-----BEGIN ";
-            footer = "-----END ";
-        } else {
-            header = $"-----BEGIN {headerName.Trim()}-----";
-            footer = $"-----END {headerName.Trim()}-----";
-        }
-        // search for header (uppercase) start position
-        Int32 start = input.IndexOf(header, StringComparison.Ordinal);
-        if (start < 0) {
-            // if we don't find header, then it is not valid PEM header. End here.
-            return false;
-        }
-        Int32 headerEndPos = skipHeaderValidation
-            // 10 is the length of mandatory '-----BEGIN' header part. Seek after mandatory part and look where
-            // terminating 5-dash sequence begins and append the length of 5-dash. This is the end of header and
-            // where body begins.
-            ? input.IndexOf("-----", start + 10, StringComparison.Ordinal) + 5
-            : start + header.Length;
-        // search for footer starting with  header end position. Empty
-        Int32 footerStartPos = input.IndexOf(footer, headerEndPos, StringComparison.Ordinal);
-        if (footerStartPos < 0) {
-            // we found PEM header, but no PEM footer, or the order is wrong (footer defined before header)
-            return false;
-        }
-
-        body = input.AsSpan(headerEndPos, footerStartPos - headerEndPos);
-
-        return true;
-    }
-
     static Boolean scanBase64Body(ReadOnlySpan<Char> body, out Int32 length) {
         Int32 digits = 0;
         Int32 padding = 0;
@@ -175,26 +201,9 @@ static class Base64ToBinaryFormatter {
 
     static Boolean isBase64Digit(Char c) {
         return (UInt32)((c | 0x20) - 'a') <= 25
-            || (UInt32)(c - '0') <= 9
-            || c is '+' or '/';
+               || (UInt32)(c - '0') <= 9
+               || c is '+' or '/';
     }
 
-    /// <summary>
-    /// Attempts to convert the specified string, which encodes binary data as base64 digits with
-    /// or without PEM header and footer, to an equivalent 8-bit unsigned integer array.
-    /// </summary>
-    /// <param name="input">Base64 formatted string with optional PEM header and footer.</param>
-    /// <returns>
-    ///     An array of 8-bit unsigned integers that is equivalent to input, or <c>null</c> if input string doesn't represent
-    ///     valid Base64 or PEM formatted string.
-    /// </returns>
-    public static Byte[]? FromBase64Any(String input) {
-        if (input.Contains("-----BEGIN ")) {
-            // if input string contains PEM begin sequence, then try only Base64 with header and footer
-            // without strict validation.
-            return FromBase64Header(input, String.Empty, true);
-        }
-        // if there is no PEM found, then try raw base64.
-        return FromBase64(input);
-    }
+    #endregion
 }
