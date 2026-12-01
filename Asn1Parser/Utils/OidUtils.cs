@@ -1,31 +1,36 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 
 namespace SysadminsLV.Asn1Parser.Utils;
 static class OidUtils {
     public static IEnumerable<Byte> EncodeOidArc(BigInteger arcValue) {
-        List<Byte> rawOid = [];
-        BigInteger temp = arcValue;
-        // calculate how many bits are occupied by the current integer value
-        Int16 bitLength = 0;
-        do {
-            temp = (BigInteger)Math.Floor((Double)temp / 2);
-            bitLength++;
-        } while (temp > 0);
-        // calculate how many additional bytes are required and encode each integer in a 7 bit.
-        // 8th bit of the integer is shifted to the left and 8th bit is set to 1 to indicate that
-        // additional bytes are related to the current OID arc. Details:
-        // http://msdn.microsoft.com/en-us/library/bb540809(v=vs.85).aspx
-        // loop may not execute if arc value is less than 128.
-        for (Int32 index = (bitLength - 1) / 7; index > 0; index--) {
-            rawOid.Add((Byte)(0x80 | ((arcValue >> (index * 7)) & 0x7f)));
+        if (arcValue.Sign < 0) {
+            throw new InvalidDataException("Object identifier arcs must be non-negative.");
         }
-        rawOid.Add((Byte)(arcValue & 0x7f));
 
+        // The least significant group goes last and has no continuation bit.
+        List<Byte> rawOid = [(Byte)(arcValue & 0x7f)];
+        while ((arcValue >>= 7) > 0) {
+            rawOid.Add((Byte)(0x80 | (arcValue & 0x7f)));
+        }
+        rawOid.Reverse();
         return rawOid;
     }
-    public static String DecodeOidArc(IEnumerable<Byte> rawData) {
-        throw new NotImplementedException();
+    public static BigInteger DecodeOidArc(ReadOnlySpan<Byte> payload, ref Int32 offset) {
+        if (payload[offset] == 0x80) {
+            throw new InvalidDataException("Object identifier arc has a leading zero group.");
+        }
+
+        BigInteger value = BigInteger.Zero;
+        while (offset < payload.Length) {
+            Byte current = payload[offset++];
+            value = (value << 7) | (current & 0x7f);
+            if ((current & 0x80) == 0) {
+                return value;
+            }
+        }
+        throw new InvalidDataException("Object identifier arc extends beyond the payload.");
     }
 }

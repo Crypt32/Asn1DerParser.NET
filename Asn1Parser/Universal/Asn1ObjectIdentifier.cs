@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
@@ -106,20 +106,10 @@ public sealed class Asn1ObjectIdentifier : Asn1Universal {
     static String decode(Asn1Reader asn) {
         var SB = new StringBuilder();
         Boolean topArcsProcessed = false;
-        for (Int32 i = 0; i < asn.PayloadLength; i++) {
-            Int32 pi = asn.PayloadStartOffset + i;
-            
-            BigInteger value = 0;
-            Boolean proceed;
-            do {
-                value <<= 7;
-                value += asn[pi] & 0x7f;
-                proceed = (asn[pi] & 0x80) > 0;
-                if (proceed) {
-                    i++;
-                    pi++;
-                }
-            } while (proceed);
+        ReadOnlySpan<Byte> payload = asn.GetPayloadAsMemory().Span;
+        Int32 offset = 0;
+        while (offset < payload.Length) {
+            BigInteger value = OidUtils.DecodeOidArc(payload, ref offset);
             if (!topArcsProcessed) {
                 topArcsProcessed = true;
                 // max value for first two arcs in ITU-T and ISO is 79 (OID=1.39). If this value is larger, then
@@ -147,6 +137,9 @@ public sealed class Asn1ObjectIdentifier : Asn1Universal {
         for (Int32 index = 0; index < strTokens.Length; index++) {
             try {
                 var value = BigInteger.Parse(strTokens[index]);
+                if (value.Sign < 0) {
+                    return false;
+                }
                 if (index == 0) {
                     // check if root arc is 0, 1, or 2
                     if (value > 2) {
