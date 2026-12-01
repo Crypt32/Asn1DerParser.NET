@@ -79,22 +79,32 @@ static class BinaryToStringFormatter {
         return sb.Append(eol).ToString();
     }
     public static String ToHexAddress(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
-        Int32 rowCount = 0;
         Int32 addrLength = getAddrLength(rawData.Length);
         String eol = format == EncodingFormat.NOCR ? "\n" : "\r\n";
         String eof = format.GetEndOfLine();
-        Int32 totalRows = (Int32)Math.Ceiling(rawData.Length / 16d);
-        Int32 bufferSize = addrLength + (52 + eol.Length) * totalRows + eof.Length;
+        Int32 separators = Math.Max(0, rawData.Length - 1);
+        Int32 rowBreaks = separators / 16;
+        Int32 totalRows = rawData.IsEmpty ? 0 : rowBreaks + 1;
+        Int32 extraSpaces = separators / 8 - rowBreaks;
+        Int32 bufferSize = checked(rawData.Length * 2 + separators + extraSpaces
+            + rowBreaks * (eol.Length - 1) + totalRows * (addrLength + 4) + eof.Length);
+        String digits = forceUpperCase ? "0123456789ABCDEF" : "0123456789abcdef";
+        // Address padding sets a minimum width. Larger offsets can use more digits.
+        for (Int64 threshold = 1L << (addrLength * 4); threshold < rawData.Length; threshold <<= 4) {
+            bufferSize = checked(bufferSize + (Int32)((rawData.Length - 1 - threshold) / 16 + 1));
+        }
+
         var sb = new StringBuilder(bufferSize);
+        Int32 addressShift = (addrLength - 1) * 4;
         for (Int32 index = 0; index < rawData.Length; index++) {
             if (index % 16 == 0) {
-                String hexAddress = Convert.ToString(rowCount, 16).PadLeft(addrLength, '0');
-                if (forceUpperCase) {
-                    hexAddress = hexAddress.ToUpper(CultureInfo.InvariantCulture);
+                if (index >= (1L << (addressShift + 4))) {
+                    addressShift += 4;
                 }
-                sb.Append(hexAddress);
+                for (Int32 shift = addressShift; shift >= 0; shift -= 4) {
+                    sb.Append(digits[(index >> shift) & 0xF]);
+                }
                 sb.Append("    ");
-                rowCount += 16;
             }
             sb.AppendHexOctet(rawData[index], forceUpperCase);
 
