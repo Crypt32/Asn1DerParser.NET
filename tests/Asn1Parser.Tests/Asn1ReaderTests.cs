@@ -7,6 +7,20 @@ namespace Asn1Parser.Tests;
 [TestClass]
 public class Asn1ReaderTests {
     [TestMethod]
+    [DataRow(0, true, 5)]
+    [DataRow(1, false, 7)]
+    public void DetectsNestedAsn1OnlyInOctetAlignedBitStrings(Int32 unusedBits, Boolean isConstructed, Int32 nextOffset) {
+        Byte[] raw = [0x30, 0x07, 0x03, 0x03, (Byte)unusedBits, 0x05, 0x00, 0x05, 0x00];
+        var reader = new Asn1Reader(raw);
+        Assert.IsTrue(reader.MoveNext());
+        Assert.AreEqual((Byte)Asn1Type.BIT_STRING, reader.Tag);
+        Assert.AreEqual(isConstructed, reader.IsConstructed);
+        Assert.IsTrue(reader.MoveNext());
+        Assert.AreEqual(nextOffset, reader.Offset);
+        Assert.AreEqual((Byte)Asn1Type.NULL, reader.Tag);
+    }
+
+    [TestMethod]
     public void TestTruncatedSource() {
         var bb = new Byte[] { 48, 2, 5, 0 };
         var asn = new Asn1Reader(bb.AsMemory());

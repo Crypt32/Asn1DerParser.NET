@@ -177,6 +177,10 @@ public class Asn1Reader {
         Int32 length = PayloadLength;
         // BIT_STRING includes "unused bits" octet, do not count it in calculations
         if (Tag == (Byte)Asn1Type.BIT_STRING) {
+            // Embedded ASN.1 data must occupy whole octets.
+            if (_rawData.Span[PayloadStartOffset] != 0) {
+                return;
+            }
             start = PayloadStartOffset + 1;
             length = PayloadLength - 1;
         }
