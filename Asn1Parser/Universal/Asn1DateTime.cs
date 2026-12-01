@@ -28,13 +28,14 @@ public abstract class Asn1DateTime : Asn1Universal {
         }
         DateTime time = DateTimeUtils.Decode(asn, type, out Boolean isRfcTimeFormat);
         IsRfc5280Compliant = isRfcTimeFormat && matchesRfcTimeTag(type, time.Year);
-        Value = time.Kind == DateTimeKind.Utc ? time.ToLocalTime() : time;
+        Value = time.Kind == DateTimeKind.Utc ? time.ToLocalTime() : DateTime.SpecifyKind(time, DateTimeKind.Local);
     }
     protected Asn1DateTime(Asn1Type type, DateTime time, TimeZoneInfo? zone = null) : this(type) {
-        Value = DateTimeUtils.CoerceDateTimeFromTimeZone(time, zone).ToLocalTime();
+        DateTime utc = DateTimeUtils.CoerceDateTimeFromTimeZone(time, zone);
+        Value = utc.ToLocalTime();
         Boolean utcTime = type == Asn1Type.UTCTime;
-        Initialize(Asn1Utils.EncodeAsReader(DateTimeUtils.Encode(Value, utcTime), type));
-        IsRfc5280Compliant = matchesRfcTimeTag(type, Value.ToUniversalTime().Year);
+        Initialize(Asn1Utils.EncodeAsReader(DateTimeUtils.Encode(utc, utcTime), type));
+        IsRfc5280Compliant = matchesRfcTimeTag(type, utc.Year);
     }
 
     /// <summary>
@@ -43,9 +44,8 @@ public abstract class Asn1DateTime : Asn1Universal {
     [Obsolete("ZoneInfo is obsolete and is always null. Use Value property which is adjusted to local time zone.", true)]
     public TimeZoneInfo? ZoneInfo { get; protected set; }
     /// <summary>
-    /// Gets the date/time value adjusted to the local time zone when the encoded value specifies UTC
-    /// or an offset. Decoded GeneralizedTime without a zone preserves its wall-clock value with
-    /// <see cref="DateTimeKind.Unspecified"/>.
+    /// Gets the date/time value as <see cref="DateTimeKind.Local"/>.
+    /// Decoded GeneralizedTime without a zone is interpreted as local wall-clock time.
     /// </summary>
     public DateTime Value { get; }
 
@@ -71,37 +71,25 @@ public abstract class Asn1DateTime : Asn1Universal {
     }
 
     /// <summary>
-    /// Encodes a .NET DateTime object to an ASN.1-encoded byte array. This method is designed to conform
-    /// <see href="http://tools.ietf.org/html/rfc5280">RFC 5280</see> requirement, so dates before 1950 and
-    /// after 2050 year are required to be encoded by using Generalized Time encoding. UTC Time encoding is not allowed
-    /// for periods beyond 1950 - 2049 years.
+    /// Encodes a date and time using the certificate validity time rules of
+    /// <see href="https://www.rfc-editor.org/rfc/rfc5280.html#section-4.1.2.5">RFC 5280</see>.
     /// </summary>
-    /// <param name="time">
-    /// An instance of <see cref="DateTime"/> object.</param> Value in this parameter is treated as local time. 
+    /// <param name="time">The date and time to encode.</param>
     /// <param name="zone">
-    ///     Specifies the time zone for the value in <strong>time</strong> parameter.
+    /// The time zone of an unspecified input. The system local zone is used when this argument is null.
     /// </param>
     /// <returns>ASN.1 type object.</returns>
     /// <remarks>
-    ///     If the <strong>Year</strong> value of the <strong>time</strong> object is less or equals to 2049
-    ///     and greater or equals to 1950, an <see cref="Asn1UtcTime"/> object is returned.
-    ///     If year value is outside the 1950-2049 range, an <see cref="Asn1GeneralizedTime"/> object is returned.
-    ///     <para>
-    ///     If <strong>zone</strong> parameter is set to <strong>NULL</strong>, date and time in <strong>time</strong>
-    ///     parameter will be converted to a Zulu time (Universal time). If zone information is not <strong>NULL</strong>,
-    ///     date and time in <strong>time</strong> parameter will be converted to a GMT time and time zone will be added
-    ///     to encoded value.
-    ///     </para>
+    /// UTC years 1950 through 2049 use <see cref="Asn1UtcTime"/>.
+    /// Other years use <see cref="Asn1GeneralizedTime"/>.
     /// </remarks>
     /// <seealso cref="Asn1UtcTime"/>
     /// <seealso cref="Asn1GeneralizedTime"/>
     public static Asn1DateTime CreateRfcDateTime(DateTime time, TimeZoneInfo? zone = null) {
-        zone ??= TimeZoneInfo.Local;
-        if (time.Year is < 2050 and >= 1950) {
-            return new Asn1UtcTime(time, zone);
-        }
-
-        return new Asn1GeneralizedTime(time, zone);
+        DateTime utc = DateTimeUtils.CoerceDateTimeFromTimeZone(time, zone);
+        return matchesRfcTimeTag(Asn1Type.UTCTime, utc.Year)
+            ? new Asn1UtcTime(utc)
+            : new Asn1GeneralizedTime(utc);
     }
     /// <summary>
     /// Gets an ASN.1 date/time instance from current position in ASN.1 reader.
