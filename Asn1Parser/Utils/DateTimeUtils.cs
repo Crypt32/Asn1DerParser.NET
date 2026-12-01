@@ -105,35 +105,21 @@ static class DateTimeUtils {
     }
 
     /// <summary>
-    /// Adjusts the specified <see cref="DateTime"/> to align with the provided <see cref="TimeZoneInfo"/>.
+    /// Converts the specified <see cref="DateTime"/> to UTC.
     /// </summary>
     /// <param name="dateTime">
     /// The <see cref="DateTime"/> value to be adjusted.
     /// </param>
     /// <param name="zone">
-    /// The <see cref="TimeZoneInfo"/> representing the time zone to which the <paramref name="dateTime"/> should be coerced.
-    /// If <c>null</c>, the local time zone is assumed.
+    /// The zone of an unspecified input. The system local zone is used when this argument is null.
     /// </param>
     /// <returns>
-    /// A <see cref="DateTime"/> instance adjusted to the specified or assumed time zone.
-    /// If the time zone offset is zero, the returned <see cref="DateTime"/> is set to UTC.
+    /// The corresponding UTC date and time.
     /// </returns>
     public static DateTime CoerceDateTimeFromTimeZone(DateTime dateTime, TimeZoneInfo? zone) {
-        if (dateTime.Kind == DateTimeKind.Utc) {
-            return dateTime;
-        }
-
-        if (zone is null) {
-            // assume local time zone if dateTime is not UTC and zone is null
-            return DateTime.SpecifyKind(dateTime, DateTimeKind.Local);
-        }
-
-        // if zone is explicitly specified, but its offset against UTC is zero, we do not encode zone.
-        if (zone.BaseUtcOffset.TotalMinutes == 0) {
-            return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
-        }
-
-        return TimeZoneInfo.ConvertTimeToUtc(dateTime, zone);
+        return dateTime.Kind == DateTimeKind.Unspecified && zone is not null
+            ? TimeZoneInfo.ConvertTimeToUtc(dateTime, zone)
+            : dateTime.ToUniversalTime();
     }
     static DateTime parseDateTime(String text, String format) {
         if (!DateTime.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime time)) {
