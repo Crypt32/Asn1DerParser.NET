@@ -37,7 +37,7 @@ public class Asn1Reader {
     ///		This constructor creates a copy of a current position of an existing <strong>ASN1</strong> object.
     /// </remarks>
     [Obsolete("Consider using 'GetReader()' method on existing instance.", true)]
-    public Asn1Reader(Asn1Reader asn) : this(asn.GetTagRawDataAsMemory(), 0, true) { }
+    public Asn1Reader(Asn1Reader asn) : this(asn.GetTagRawDataAsMemory(), skipCopy: true) { }
     /// <summary>
     /// Initializes a new instance of the <strong>ASN1</strong> class by using an ASN.1 encoded byte array.
     /// </summary>
@@ -48,15 +48,21 @@ public class Asn1Reader {
     /// <remarks>
     ///     The reader copies the input and retains only the bytes of the outer ASN.1 structure.
     /// </remarks>
-    public Asn1Reader(ReadOnlyMemory<Byte> rawData) : this(rawData, 0) { }
+    public Asn1Reader(ReadOnlyMemory<Byte> rawData) : this(rawData, skipCopy: false) { }
 
-    Asn1Reader(ReadOnlyMemory<Byte> rawData, Int32 offset, Boolean skipCopy = false) {
+    Asn1Reader(ReadOnlyMemory<Byte> rawData, Boolean skipCopy) {
         if (rawData.Length < 2) {
             throw new Win32Exception(ErrorCode.InvalidDataException);
         }
         currentPosition = new AsnInternalMap(0, 0);
         _offsetMap.Add(0, currentPosition);
-        decode(rawData, offset, skipCopy);
+        _rawData = skipCopy ? rawData : rawData.ToArray();
+        decode(0, trimToTag: true);
+    }
+
+    // The caller must keep the array stable while the reader or any view of its data is in use.
+    internal static Asn1Reader FromOwnedBuffer(Byte[] rawData) {
+        return new Asn1Reader(rawData, skipCopy: true);
     }
 
     /// <summary>
@@ -106,22 +112,15 @@ public class Asn1Reader {
     /// <exception cref="IndexOutOfRangeException"><strong>index</strong> parameter is outside of binary array boundaries.</exception>
     public Byte this[Int32 index] => _rawData.Span[index];
 
-    void decode(ReadOnlyMemory<Byte> raw, Int32 pOffset, Boolean skipCopy = false) {
+    void decode(Int32 pOffset, Boolean trimToTag = false) {
         IsConstructed = false;
         childCount = 0;
-        if (!raw.IsEmpty) {
-            if (skipCopy) {
-                _rawData = raw;
-            } else {
-                _rawData = raw.ToArray();
-            }
-        }
         Offset = pOffset;
         Tag = _rawData.Span[Offset];
         calculateLength();
         // strip possible unnecessary bytes
-        if (!raw.IsEmpty && TagLength != _rawData.Length) {
-            _rawData = raw.Slice(0, TagLength).ToArray();
+        if (trimToTag && TagLength != _rawData.Length) {
+            _rawData = _rawData.Slice(0, TagLength).ToArray();
         }
         TagName = GetTagName(Tag);
         // 0 Tag is reserved for BER and is not available in DER
@@ -419,7 +418,7 @@ public class Asn1Reader {
             return false;
         }
         currentPosition = _offsetMap[NextOffset];
-        decode(null, NextOffset);
+        decode(NextOffset);
         return true;
     }
     /// <summary>
@@ -479,7 +478,7 @@ public class Asn1Reader {
             return false;
         }
         currentPosition = _offsetMap[NextSiblingOffset];
-        decode(null, NextSiblingOffset);
+        decode(NextSiblingOffset);
         return true;
     }
     /// <summary>
@@ -544,7 +543,7 @@ public class Asn1Reader {
             return false;
         }
         currentPosition = value;
-        decode(null, newPosition);
+        decode(newPosition);
 
         return true;
     }
@@ -554,7 +553,7 @@ public class Asn1Reader {
     /// </summary>
     public void Reset() {
         currentPosition = _offsetMap[0];
-        decode(null, 0);
+        decode(0);
     }
     /// <summary>
     /// Gets the appropriate primitive tag object from <strong>Universal</strong> namespace, or <see cref="Asn1Universal"/> object.
@@ -589,7 +588,7 @@ public class Asn1Reader {
     /// </summary>
     /// <returns>A new instance of <see cref="Asn1Reader"/>.</returns>
     public Asn1Reader GetReader() {
-        return new Asn1Reader(GetTagRawDataAsMemory(), 0, true);
+        return new Asn1Reader(GetTagRawDataAsMemory(), skipCopy: true);
     }
     /// <summary>
     /// Recursively processes ASN tree and builds internal offset map.
