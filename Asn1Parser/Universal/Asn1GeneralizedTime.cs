@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
@@ -10,26 +10,24 @@ public sealed class Asn1GeneralizedTime : Asn1DateTime {
 
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1GeneralizedTime</strong> class from a date time object
-    /// to encode and value that indicates whether to include millisecond information.
+    /// to encode.
     /// </summary>
     /// <param name="time">A <see cref="DateTime"/> object in local time zone.</param>
-    /// <param name="preciseTime">
-    /// <strong>True</strong> if encoded value should contain millisecond information, otherwise <strong>False</strong>.
-    /// </param>
-    public Asn1GeneralizedTime(DateTime time, Boolean preciseTime) : this(time, null, preciseTime) { }
+    public Asn1GeneralizedTime(DateTime time) : this(time, TimeZoneInfo.Local) { }
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1GeneralizedTime</strong> class from a date time object
-    /// to encode, time zone information and value that indicates whether to include millisecond information.
+    /// to encode and time zone information for unspecified time zone.
     /// </summary>
     /// <param name="time">
     ///     A <see cref="DateTime"/> object in destination time zone if zone information is provided.
     ///     Local time zone is assumed if zone information is not provided (null).
     /// </param>
-    /// <param name="zone">A <see cref="TimeZoneInfo"/> object that represents time zone information.</param>
-    /// <param name="preciseTime">
-    /// <strong>True</strong> if encoded value should contain millisecond information, otherwise <strong>False</strong>.
+    /// <param name="zone">
+    /// A <see cref="TimeZoneInfo"/> object that represents time zone information. This parameter is used only when
+    /// <strong>time</strong> parameter has unspecified time zone. If <strong>time</strong> parameter has local or
+    /// UTC time zone, this parameter is ignored.
     /// </param>
-    public Asn1GeneralizedTime(DateTime time, TimeZoneInfo? zone = null, Boolean preciseTime = false) : base(TYPE, time, zone, preciseTime) { }
+    public Asn1GeneralizedTime(DateTime time, TimeZoneInfo zone) : base(TYPE, time, zone) { }
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1GeneralizedTime</strong> class from an existing
     /// <see cref="Asn1Reader"/> object.

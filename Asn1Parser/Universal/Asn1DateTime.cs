@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using SysadminsLV.Asn1Parser.Utils;
 
@@ -26,36 +26,32 @@ public abstract class Asn1DateTime : Asn1Universal {
         if (type is not (Asn1Type.UTCTime or Asn1Type.GeneralizedTime)) {
             throw new ArgumentException("Invalid ASN type. Must be either, UTCTime or GeneralizedTime.");
         }
-        m_decode(asn.GetTagRawDataAsMemory());
+        m_decode(asn.GetTagRawDataAsMemory(), type);
     }
-    protected Asn1DateTime(Asn1Type type, DateTime time, TimeZoneInfo? zone = null, Boolean preciseTime = false) : this(type) {
-        m_encode(type, time, zone, preciseTime);
+    protected Asn1DateTime(Asn1Type type, DateTime time, TimeZoneInfo? zone = null) : this(type) {
+        m_encode(type, time, zone);
     }
 
     /// <summary>
     /// Gets the optional time zone information for the current object. Local time zone is assumed if value is null.
     /// </summary>
+    [Obsolete("ZoneInfo is obsolete and is always null. Use Value property which is adjusted to local time zone.", true)]
     public TimeZoneInfo? ZoneInfo { get; protected set; }
     /// <summary>
     /// Gets date/time value associated with the current date/time object and adjusted to local time zone.
     /// </summary>
     public DateTime Value { get; protected set; }
 
-    void m_encode(Asn1Type type, DateTime time, TimeZoneInfo? zone, Boolean preciseTime) {
-        zone = DateTimeUtils.CoerceTimeZone(zone);
-        time = zone is null
-            ? DateTime.SpecifyKind(time, DateTimeKind.Local)
-            : TimeZoneInfo.ConvertTimeToUtc(time, zone).ToLocalTime();
-        Value = time;
+    void m_encode(Asn1Type type, DateTime time, TimeZoneInfo? zone) {
+        Value = time = DateTimeUtils.CoerceDateTimeFromTimeZone(time, zone).ToLocalTime();
         Boolean utcTime = type == Asn1Type.UTCTime;
-        Initialize(Asn1Utils.EncodeAsReader(DateTimeUtils.Encode(time, ref zone, utcTime, preciseTime), type));
-        ZoneInfo = zone;
+        Initialize(Asn1Utils.EncodeAsReader(DateTimeUtils.Encode(time, utcTime), type));
     }
-    void m_decode(ReadOnlyMemory<Byte> rawData) {
+    void m_decode(ReadOnlyMemory<Byte> rawData, Asn1Type type) {
         var asn = new Asn1Reader(rawData);
         Initialize(asn);
-        Value = DateTimeUtils.Decode(asn, out TimeZoneInfo? zoneInfo);
-        ZoneInfo = zoneInfo;
+        //Value = DateTimeUtils.Decode(asn, type == Asn1Type.GeneralizedTime, type == Asn1Type.GeneralizedTime);
+        Value = DateTimeUtils.Decode(asn, false, false);
     }
 
     /// <summary>
@@ -67,7 +63,7 @@ public abstract class Asn1DateTime : Asn1Universal {
     }
 
     /// <summary>
-    /// Encodes a .NET DateTime object to a ASN.1-encoded byte array. This method is designed to conform
+    /// Encodes a .NET DateTime object to an ASN.1-encoded byte array. This method is designed to conform
     /// <see href="http://tools.ietf.org/html/rfc5280">RFC 5280</see> requirement, so dates before 1950 and
     /// after 2050 year are required to be encoded by using Generalized Time encoding. UTC Time encoding is not allowed
     /// for periods beyond 1950 - 2049 years.
@@ -81,7 +77,7 @@ public abstract class Asn1DateTime : Asn1Universal {
     /// <remarks>
     ///     If the <strong>Year</strong> value of the <strong>time</strong> object is less or equals to 2049
     ///     and greater or equals to 1950, an <see cref="Asn1UtcTime"/> object is returned.
-    ///     If year value is outside of 1950-2049 range, an <see cref="Asn1GeneralizedTime"/> object is returned.
+    ///     If year value is outside the 1950-2049 range, an <see cref="Asn1GeneralizedTime"/> object is returned.
     ///     <para>
     ///     If <strong>zone</strong> parameter is set to <strong>NULL</strong>, date and time in <strong>time</strong>
     ///     parameter will be converted to a Zulu time (Universal time). If zone information is not <strong>NULL</strong>,
