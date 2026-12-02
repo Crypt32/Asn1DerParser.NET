@@ -4,7 +4,14 @@ using System.Collections.Generic;
 namespace SysadminsLV.Asn1Parser;
 static class HexToBinaryFormatter {
     static readonly Char[] _delimiters = [' ', '-', ':', '\t', '\n', '\r'];
+    /* General rules:
+     * 1) leading and trailing whitespace is allowed and will be trimmed.
+     */
 
+
+    /* Rules:
+     * 1) Must contain only hex chars, no delimiters allowed.
+     */
     public static Boolean TryProbeHexRaw(ReadOnlySpan<Char> input, out ReadOnlySpan<Char> hex) {
         hex = input.Trim();
         if ((hex.Length & 1) != 0) {
@@ -37,25 +44,55 @@ static class HexToBinaryFormatter {
 
     /* Rules:
      * 1) hex octet must be paired with hex chars, e.g. 0f, 08, not 8, f.
-     * 2) each octet is separated by one or more delimiter chars
+     * 2) adjacent octets must be separated by one or more delimiter chars.
+     * 3) at least two octets and an internal delimiter are required.
+     * 4) delimiter runs are also allowed before the first and after the last octet.
      */
-    public static Byte[]? FromHex(String input) {
-        var bytes = new List<Byte>(input.Length / 2);
-        for (Int32 i = 0; i < input.Length; i++) {
-            if (testHexChar(input[i])) {
-                if (i + 1 == input.Length || !testHexChar(input[i + 1])) {
-                    return null;
-                }
-                bytes.Add((Byte)(hexCharToByte(input[i]) << 4 | hexCharToByte(input[i + 1])));
-                i++;
-            } else if (!testDelimiter(input[i])) {
-                return null;
+    public static Boolean TryProbeHex(ReadOnlySpan<Char> input, out Int32 byteCount) {
+        return scanHex(input.Trim(), default, out byteCount);
+    }
+
+    public static Byte[]? FromHex(ReadOnlySpan<Char> input) {
+        input = input.Trim();
+        if (!scanHex(input, default, out Int32 byteCount)) {
+            return null;
+        }
+
+        Byte[] bytes = new Byte[byteCount];
+        scanHex(input, bytes, out _);
+
+        return bytes;
+    }
+
+    static Boolean scanHex(ReadOnlySpan<Char> input, Span<Byte> destination, out Int32 byteCount) {
+        byteCount = 0;
+        Int32 offset = 0;
+        while (offset < input.Length && testDelimiter(input[offset])) {
+            offset++;
+        }
+
+        while (offset < input.Length) {
+            if (input.Length - offset < 2 || !testHexChar(input[offset]) || !testHexChar(input[offset + 1])) {
+                return false;
+            }
+            if (!destination.IsEmpty) {
+                destination[byteCount] = (Byte)((hexCharToByte(input[offset]) << 4) | hexCharToByte(input[offset + 1]));
+            }
+            byteCount++;
+            offset += 2;
+
+            if (offset < input.Length && !testDelimiter(input[offset])) {
+                return false;
+            }
+            while (offset < input.Length && testDelimiter(input[offset])) {
+                offset++;
             }
         }
-        return bytes.ToArray();
+
+        return byteCount >= 2;
     }
     /* Rules:
-     * 1) same rules as for 'fromHex' method
+     * 1) hex octets must be complete and separated by one or more delimiter chars.
      * 2) address field must be 4, 6 or 8 chars only. Must contain only hex chars
      * 3) address can follow and followed by one or more delimiter chars.
      * 4) next address field may appear only when 16 octets are calculated in previous line.
@@ -301,7 +338,8 @@ static class HexToBinaryFormatter {
     public static Byte[]? FromHexAny(String input) {
         return FromHexAddr(input) ??
             FromHexAddrAscii(input) ??
-            FromHex(input) ??
+            FromHex(input.AsSpan()) ??
+            FromHexRaw(input.AsSpan()) ??
             FromHexAscii(input);
     }
 
