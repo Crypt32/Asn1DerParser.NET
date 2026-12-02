@@ -156,23 +156,45 @@ static class Base64ToBinaryFormatter {
     /// When this method returns, contains the label extracted from the PEM headers if present; otherwise, contains the default value.
     /// If <paramref name="hasHeaders"/> is <see langword="true"/>, and this parameter is empty, then the PEM headers are malformed.
     /// </param>
+    /// <param name="requestedEncoding">The Base64 or PEM format to check.</param>
+    /// <param name="binaryLength">When this method returns, contains the decoded byte count on success, or zero on failure.</param>
     /// <returns>
     /// <see langword="true"/> if the input contains valid Base64-encoded data, with or without PEM headers; otherwise, <see langword="false"/>.
     /// </returns>
-    public static Boolean TryProbeBase64(String input, out Boolean hasHeaders, out ReadOnlySpan<Char> label) {
+    public static Boolean TryProbeBase64(String input, EncodingType requestedEncoding, out Boolean hasHeaders, out ReadOnlySpan<Char> label, out Int32 binaryLength) {
+        hasHeaders = false;
+        label = default;
+        binaryLength = 0;
+        ReadOnlySpan<Char> remaining = input.AsSpan();
+        if (requestedEncoding is EncodingType.Base64 or EncodingType.Base64Any) {
+            remaining = remaining.TrimStart();
+            ReadOnlySpan<Char> rawBody = remaining.TrimEnd();
+            if (scanBase64Body(rawBody, out Int32 rawLength, out Int32 rawByteCount) && rawLength == rawBody.Length) {
+                binaryLength = rawByteCount;
+
+                return true;
+            }
+            if (requestedEncoding == EncodingType.Base64) {
+                return false;
+            }
+
+            // The Base64 scan stops at or before the first dash, so no PEM marker was skipped.
+            remaining = remaining.Slice(rawLength);
+        }
+        ReadOnlySpan<Char> requiredLabel = requestedEncoding is EncodingType.Base64Any or EncodingType.Base64Header
+            ? default
+            : PemHeader.GetHeader(requestedEncoding).Header.AsSpan();
+        hasHeaders = tryProbePem(remaining, requiredLabel, out label, out binaryLength);
+
+        return hasHeaders;
+    }
+
+    static Boolean tryProbePem(ReadOnlySpan<Char> remaining, ReadOnlySpan<Char> requiredLabel, out ReadOnlySpan<Char> label, out Int32 binaryLength) {
         const String begin = "-----BEGIN ";
         const String end = "-----END ";
         const String delimiter = "-----";
-        hasHeaders = false;
         label = default;
-        ReadOnlySpan<Char> remaining = input.AsSpan().TrimStart();
-        ReadOnlySpan<Char> rawBody = remaining.TrimEnd();
-        if (scanBase64Body(rawBody, out Int32 rawLength) && rawLength == rawBody.Length) {
-            return true;
-        }
-
-        // The Base64 scan stops at or before the first dash, so no PEM marker was skipped.
-        remaining = remaining.Slice(rawLength);
+        binaryLength = 0;
         while (true) {
             Int32 beginOffset = remaining.IndexOf(begin.AsSpan());
             if (beginOffset < 0) {
@@ -185,29 +207,44 @@ static class Base64ToBinaryFormatter {
             }
             ReadOnlySpan<Char> beginLabel = remaining.Slice(0, labelLength);
             remaining = remaining.Slice(labelLength);
-            if (remaining.StartsWith(begin.AsSpan())) {
+            if (remaining.StartsWith(begin.AsSpan())
+                || (!requiredLabel.IsEmpty && !beginLabel.SequenceEqual(requiredLabel))) {
                 continue;
             }
             remaining = remaining.Slice(delimiter.Length);
 
-            // The scan stops at the closing marker or the first invalid character.
-            Boolean validBody = scanBase64Body(remaining, out Int32 bodyLength);
-            remaining = remaining.Slice(bodyLength);
-            if (!validBody || !remaining.StartsWith(end.AsSpan())) {
+            // A dash cannot occur in Base64. Leave the marker in remaining so a
+            // nested BEGIN can still be considered on the next iteration.
+            Int32 markerOffset = remaining.IndexOf('-');
+            if (markerOffset < 0) {
+                return false;
+            }
+            ReadOnlySpan<Char> body = remaining.Slice(0, markerOffset);
+            remaining = remaining.Slice(markerOffset);
+            if (!remaining.StartsWith(end.AsSpan())) {
                 continue;
             }
 
             ReadOnlySpan<Char> footer = remaining.Slice(end.Length);
-            if (footer.StartsWith(beginLabel) && footer.Slice(beginLabel.Length).StartsWith(delimiter.AsSpan())) {
+            Boolean matchingLabels = footer.StartsWith(beginLabel, StringComparison.Ordinal)
+                                     && footer.Slice(beginLabel.Length).StartsWith(delimiter.AsSpan());
+            if (!requiredLabel.IsEmpty && !matchingLabels) {
+                continue;
+            }
+            if (!scanBase64Body(body, out Int32 bodyLength, out Int32 bodyByteCount) || bodyLength != body.Length) {
+                continue;
+            }
+            if (matchingLabels) {
                 label = beginLabel;
             }
-            hasHeaders = true;
+            binaryLength = bodyByteCount;
 
             return true;
         }
     }
 
-    static Boolean scanBase64Body(ReadOnlySpan<Char> body, out Int32 length) {
+    static Boolean scanBase64Body(ReadOnlySpan<Char> body, out Int32 length, out Int32 binaryLength) {
+        binaryLength = 0;
         Int32 digits = 0;
         Int32 padding = 0;
         for (length = 0; length < body.Length; length++) {
@@ -225,7 +262,13 @@ static class Base64ToBinaryFormatter {
                 break;
             }
         }
-        return ((digits + padding) & 3) == 0;
+        Int32 quartetLength = digits + padding;
+        if ((quartetLength & 3) != 0) {
+            return false;
+        }
+        binaryLength = quartetLength / 4 * 3 - padding;
+
+        return true;
     }
 
     static Boolean isBase64Digit(Char c) {

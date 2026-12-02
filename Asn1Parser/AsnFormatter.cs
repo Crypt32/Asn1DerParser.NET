@@ -147,31 +147,135 @@ public static class AsnFormatter {
     ///     a PEM block whose label is unknown or whose opening and closing labels differ.
     ///     If the input contains several PEM blocks, the first block with a valid Base64 body determines the format.
     /// </remarks>
+    [Obsolete("Use TryInputEncoding() method instead.")]
     public static EncodingType TestInputString(String input) {
+        TryInputEncoding(input, EncodingType.StringAny, out EncodingType resolvedEncoding, out _);
+
+        return resolvedEncoding;
+    }
+
+    /// <summary>
+    /// Attempts to determine the encoding of the provided input string based on the requested encoding type.
+    /// </summary>
+    /// <param name="input">The input string to analyze for encoding.</param>
+    /// <param name="requestedEncoding">
+    /// The encoding type that is requested. This determines the initial encoding to check against.
+    /// </param>
+    /// <param name="resolvedEncoding">
+    /// When this method returns, contains the resolved encoding type if the input matches a known encoding.
+    /// </param>
+    /// <param name="binaryLength">
+    /// When this method returns, contains the length of the binary data if the input matches a known encoding.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> if the input matches the requested or resolved encoding; otherwise, <see langword="false"/>.
+    /// </returns>
+    /// <exception cref="InvalidDataException">Thrown when the input contains invalid data for the requested encoding.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the requested encoding is not supported.</exception>
+    public static Boolean TryInputEncoding(String input, EncodingType requestedEncoding, out EncodingType resolvedEncoding, out Int32 binaryLength) {
         if (String.IsNullOrWhiteSpace(input)) {
             throw new InvalidDataException("Input string is null or whitespace.");
         }
-        if (Base64ToBinaryFormatter.TryProbeBase64(input, out Boolean hasHeaders, out ReadOnlySpan<Char> label)) {
-            return hasHeaders ? PemHeader.GetEncoding(label) : EncodingType.Base64;
-        }
-        if (HexToBinaryFormatter.TryProbeHexAddr(input.AsSpan(), out _)) {
-            return EncodingType.HexAddress;
-        }
-        if (HexToBinaryFormatter.TryProbeHexAddrAscii(input.AsSpan(), out _)) {
-            return EncodingType.HexAsciiAddress;
-        }
-        if (HexToBinaryFormatter.HasAddressPrefix(input.AsSpan().TrimStart())) {
-            return EncodingType.Binary;
-        }
-        if (HexToBinaryFormatter.TryProbeHex(input.AsSpan(), out _)) {
-            return EncodingType.Hex;
-        }
-        if (HexToBinaryFormatter.TryProbeHexRaw(input.AsSpan(), out _, out _)) {
-            return EncodingType.HexRaw;
+
+        resolvedEncoding = requestedEncoding;
+        Boolean status;
+        switch (requestedEncoding) {
+            case EncodingType.StringAny:
+                status = tryProbeBase64(input, EncodingType.Base64Any, out resolvedEncoding, out binaryLength)
+                         || tryProbeHexAny(input.AsSpan(), out resolvedEncoding, out binaryLength);
+                break;
+            case EncodingType.Base64:
+            case EncodingType.Base64Any:
+                status = tryProbeBase64(input, requestedEncoding, out resolvedEncoding, out binaryLength);
+                break;
+            case EncodingType.HexAny:
+                status = tryProbeHexAny(input.AsSpan(), out resolvedEncoding, out binaryLength);
+                break;
+            case EncodingType.Hex:
+                status = HexToBinaryFormatter.TryProbeHex(input.AsSpan(), out binaryLength);
+                break;
+            case EncodingType.HexRaw:
+                status = HexToBinaryFormatter.TryProbeHexRaw(input.AsSpan(), out _, out binaryLength);
+                break;
+            case EncodingType.HexAddress:
+                status = HexToBinaryFormatter.TryProbeHexAddr(input.AsSpan(), out binaryLength);
+                break;
+            case EncodingType.HexAscii:
+                status = HexToBinaryFormatter.TryProbeHexAscii(input.AsSpan(), out binaryLength);
+                break;
+            case EncodingType.HexAsciiAddress:
+                status = HexToBinaryFormatter.TryProbeHexAddrAscii(input.AsSpan(), out binaryLength);
+                break;
+            case EncodingType.Binary:
+                status = true;
+                foreach (Char c in input) {
+                    if (c > Byte.MaxValue) {
+                        status = false;
+                        break;
+                    }
+                }
+                binaryLength = input.Length;
+                break;
+            default:
+                if (!PemHeader.ContainsEncoding(requestedEncoding)) {
+                    throw new ArgumentOutOfRangeException(nameof(requestedEncoding), requestedEncoding, null);
+                }
+                status = tryProbeBase64(input, requestedEncoding, out resolvedEncoding, out binaryLength);
+                break;
         }
 
-        return HexToBinaryFormatter.TryProbeHexAscii(input.AsSpan(), out _) ? EncodingType.HexAscii : EncodingType.Binary;
+        if (!status) {
+            resolvedEncoding = EncodingType.Binary;
+            binaryLength = 0;
+        }
+
+        return status;
     }
+
+    static Boolean tryProbeBase64(String input, EncodingType requestedEncoding, out EncodingType resolvedEncoding, out Int32 binaryLength) {
+        Boolean status = Base64ToBinaryFormatter.TryProbeBase64(input, requestedEncoding, out Boolean hasHeaders, out ReadOnlySpan<Char> label, out binaryLength);
+        resolvedEncoding = requestedEncoding;
+        if (status && requestedEncoding is EncodingType.Base64Any or EncodingType.Base64Header) {
+            resolvedEncoding = hasHeaders ? PemHeader.GetEncoding(label) : EncodingType.Base64;
+        }
+
+        return status;
+    }
+
+    static Boolean tryProbeHexAny(ReadOnlySpan<Char> input, out EncodingType encoding, out Int32 binaryLength) {
+        if (HexToBinaryFormatter.TryProbeHexAddr(input, out binaryLength)) {
+            encoding = EncodingType.HexAddress;
+
+            return true;
+        }
+        if (HexToBinaryFormatter.TryProbeHexAddrAscii(input, out binaryLength)) {
+            encoding = EncodingType.HexAsciiAddress;
+
+            return true;
+        }
+        if (!HexToBinaryFormatter.HasAddressPrefix(input.TrimStart())) {
+            if (HexToBinaryFormatter.TryProbeHex(input, out binaryLength)) {
+                encoding = EncodingType.Hex;
+
+                return true;
+            }
+            if (HexToBinaryFormatter.TryProbeHexRaw(input, out _, out binaryLength)) {
+                encoding = EncodingType.HexRaw;
+
+                return true;
+            }
+            if (HexToBinaryFormatter.TryProbeHexAscii(input, out binaryLength)) {
+                encoding = EncodingType.HexAscii;
+
+                return true;
+            }
+        }
+        encoding = EncodingType.Binary;
+        binaryLength = 0;
+
+        return false;
+    }
+
 
     /// <summary>
     /// Attempts to convert input string into a 8bit byte array. This method converts each character of input
