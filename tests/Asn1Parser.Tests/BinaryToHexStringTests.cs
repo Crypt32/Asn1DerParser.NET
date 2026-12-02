@@ -142,16 +142,18 @@ public class BinaryToHexStringTests {
     }
 
     [TestMethod]
-    public void HexAddressCanExceedMinimumWidth() {
+    public void HexAddressUsesFixedWidthForLastOffset() {
         String actual = AsnFormatter.BinaryToString(new Byte[0x10001], EncodingType.HexAddress);
-        Assert.Contains("\r\nfff0    ", actual);
-        Assert.EndsWith("\r\n10000    00\r\n", actual);
+        Assert.IsTrue(actual.StartsWith("000000    00", StringComparison.Ordinal));
+        Assert.Contains("\r\n00fff0    ", actual);
+        Assert.EndsWith("\r\n010000    00\r\n", actual);
     }
 
     [TestMethod]
-    public void HexAsciiColumnFollowsExpandedAddress() {
+    public void HexAsciiColumnStaysAlignedAcrossAddressBoundary() {
         String actual = AsnFormatter.BinaryToString(new Byte[0x10001], EncodingType.HexAsciiAddress);
-        Assert.EndsWith("\r\n10000    00" + new String(' ', 49) + ".\r\n", actual);
+        Assert.AreEqual(61, actual.IndexOf('.'));
+        Assert.EndsWith("\r\n010000    00" + new String(' ', 49) + ".\r\n", actual);
     }
 
     static TestDataRow<HexTestCaseRow> testDataRow(HexTestCaseRow testCase) {
