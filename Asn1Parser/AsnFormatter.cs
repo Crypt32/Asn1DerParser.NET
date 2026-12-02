@@ -157,6 +157,12 @@ public static class AsnFormatter {
         if (HexToBinaryFormatter.TryProbeHexAddr(input.AsSpan(), out _)) {
             return EncodingType.HexAddress;
         }
+        ReadOnlySpan<Char> trimmed = input.AsSpan().TrimStart();
+        if (HexToBinaryFormatter.HasAddressPrefix(trimmed)) {
+            return HexToBinaryFormatter.TryProbeHexAscii(trimmed, out _, hasAddress: true)
+                ? EncodingType.HexAsciiAddress
+                : EncodingType.Binary;
+        }
         Byte[]? rawBytes = HexToBinaryFormatter.FromHexAddrAscii(input);
         if (rawBytes is not null) {
             return EncodingType.HexAsciiAddress;
