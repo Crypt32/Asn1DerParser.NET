@@ -98,10 +98,15 @@ static class BinaryToStringFormatter {
         Int32 addressShift = (addrLength - 1) * 4;
         for (Int32 index = 0; index < rawData.Length; index++) {
             if (index % 16 == 0) {
+                // check if the current index exceeds the current address width. If so, increase the width by 1 hex digit.
+                // succeeds only when extra digit (excluding leading zeros) are needed, e.g. 0x10000 requires 5 hex digits,
+                // but 0x0ffff requires only 4 hex digits.
                 if (index >= (1L << (addressShift + 4))) {
                     addressShift += 4;
                 }
+                // write the address in hex char by char, using the current address width
                 for (Int32 shift = addressShift; shift >= 0; shift -= 4) {
+                    // write the hex digit for the current 4-bit nibble
                     sb.Append(digits[(index >> shift) & 0xF]);
                 }
                 sb.Append("    ");
