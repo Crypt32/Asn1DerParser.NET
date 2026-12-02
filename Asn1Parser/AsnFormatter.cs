@@ -119,8 +119,8 @@ public static class AsnFormatter {
                 EncodingType.Base64    => Base64ToBinaryFormatter.FromBase64(input),
                 EncodingType.Base64Any => Base64ToBinaryFormatter.FromBase64Any(input),
                 EncodingType.StringAny => fromStringAny(input),
-                EncodingType.Hex
-                    or EncodingType.HexRaw   => HexToBinaryFormatter.FromHex(input),
+                EncodingType.Hex             => HexToBinaryFormatter.FromHex(input),
+                EncodingType.HexRaw          => HexToBinaryFormatter.FromHexRaw(input.AsSpan()),
                 EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input),
                 EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input),
                 EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input),
@@ -162,11 +162,16 @@ public static class AsnFormatter {
         if (rawBytes is not null) {
             return EncodingType.HexAsciiAddress;
         }
-        rawBytes = HexToBinaryFormatter.FromHex(input);
-        if (rawBytes is not null) {
+        // The Hex decoder also accepts contiguous input. Reserve that form for HexRaw.
+        Boolean isHexRaw = HexToBinaryFormatter.TryProbeHexRaw(input.AsSpan(), out _);
+        if (!isHexRaw && HexToBinaryFormatter.FromHex(input) is not null) {
             return EncodingType.Hex;
         }
+        if (isHexRaw) {
+            return EncodingType.HexRaw;
+        }
         rawBytes = HexToBinaryFormatter.FromHexAscii(input);
+
         return rawBytes is not null ? EncodingType.HexAscii : EncodingType.Binary;
     }
 
