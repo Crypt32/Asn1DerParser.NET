@@ -28,9 +28,9 @@ public class TryInputEncodingTests {
     [DataRow("-----BEGIN CERTIFICATE-----\nZg==\n-----BEGIN CERTIFICATE-----\nZm9v\n-----END CERTIFICATE-----",
         EncodingType.PemCert, EncodingType.PemCert, 3)]
     public void ReportsResolvedEncodingAndDecodedLength(String input, EncodingType requested, EncodingType resolved, Int32 length) {
-        Assert.IsTrue(AsnFormatter.TryInputEncoding(input, requested, out EncodingType actualEncoding, out Int32 actualLength));
-        Assert.AreEqual(resolved, actualEncoding);
-        Assert.AreEqual(length, actualLength);
+        Assert.IsTrue(AsnFormatter.TryInputEncoding(input, requested, out InputEncodingFields fields));
+        Assert.AreEqual(resolved, fields.Encoding);
+        Assert.AreEqual(length, fields.BinaryLength);
     }
 
     [TestMethod]
@@ -42,20 +42,40 @@ public class TryInputEncodingTests {
     [DataRow("abc", EncodingType.HexRaw)]
     [DataRow("\u0100", EncodingType.Binary)]
     public void ClearsOutputsWhenProbeFails(String input, EncodingType requested) {
-        Assert.IsFalse(AsnFormatter.TryInputEncoding(input, requested, out EncodingType actualEncoding, out Int32 actualLength));
-        Assert.AreEqual(EncodingType.Binary, actualEncoding);
-        Assert.AreEqual(0, actualLength);
+        Assert.IsFalse(AsnFormatter.TryInputEncoding(input, requested, out InputEncodingFields fields));
+        Assert.AreEqual(EncodingType.Binary, fields.Encoding);
+        Assert.AreEqual(0, fields.BinaryLength);
+        Assert.AreEqual(0, fields.Offset);
+        Assert.AreEqual(0, fields.Length);
+    }
+
+    [TestMethod]
+    [DataRow(" \t", "Zg==", "\r\n", EncodingType.Base64)]
+    [DataRow(" \t:-", "01 02", "-:\r\n", EncodingType.Hex)]
+    [DataRow(" \t", "0102", "\r\n", EncodingType.HexRaw)]
+    [DataRow(" \t", "0000 01", "\r\n", EncodingType.HexAddress)]
+    [DataRow(" \t", "41 20\tA ", "", EncodingType.HexAscii)]
+    [DataRow("", " \u00ff ", "", EncodingType.Binary)]
+    [DataRow("QUJD\n-----BEGIN CERTIFICATE-----\nbad!\n-----END CERTIFICATE-----\n",
+        "-----BEGIN CERTIFICATE-----\nZg==\n-----END CERTIFICATE-----", "\r\ntrailer", EncodingType.StringAny)]
+    [DataRow("prefix\n", "-----BEGIN CERTIFICATE-----\nZg==\n-----END X509 CRL-----", "\r\ntrailer", EncodingType.Base64Any)]
+    public void ReportsLocationRelativeToInputSpan(String prefix, String selected, String suffix, EncodingType requested) {
+        String text = "outside" + prefix + selected + suffix;
+        ReadOnlySpan<Char> input = text.AsSpan("outside".Length);
+        Assert.IsTrue(AsnFormatter.TryInputEncoding(input, requested, out InputEncodingFields fields));
+        Assert.AreEqual(prefix.Length, fields.Offset);
+        Assert.AreEqual(selected, input.Slice(fields.Offset, fields.Length).ToString());
     }
 
     [TestMethod]
     public void ThrowsForWhitespaceOnlyInput() {
         Assert.ThrowsExactly<InvalidDataException>(() =>
-            AsnFormatter.TryInputEncoding(" \t", EncodingType.StringAny, out _, out _));
+            AsnFormatter.TryInputEncoding(" \t", EncodingType.StringAny, out _));
     }
 
     [TestMethod]
     public void ThrowsForUnsupportedEncoding() {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AsnFormatter.TryInputEncoding("Zg==", (EncodingType)UInt32.MaxValue, out _, out _));
+            AsnFormatter.TryInputEncoding("Zg==", (EncodingType)UInt32.MaxValue, out _));
     }
 }

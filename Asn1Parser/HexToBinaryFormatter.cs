@@ -343,6 +343,19 @@ static class HexToBinaryFormatter {
     static Boolean testWhitespace(Char c) {
         return c is ' ' or '\t' or '\r' or '\n';
     }
+    public static ReadOnlySpan<Char> TrimHexDelimiters(ReadOnlySpan<Char> input, out Int32 leadingDelimiters) {
+        leadingDelimiters = 0;
+        Int32 end = input.Length;
+        while (leadingDelimiters < end && testDelimiter(input[leadingDelimiters])) {
+            leadingDelimiters++;
+        }
+        while (end > leadingDelimiters && testDelimiter(input[end - 1])) {
+            end--;
+        }
+
+        return input.Slice(leadingDelimiters, end - leadingDelimiters);
+    }
+
     static Boolean testDelimiter(Char c) {
         return c is ' ' or '-' or ':' or '\t' or '\n' or '\r';
     }
