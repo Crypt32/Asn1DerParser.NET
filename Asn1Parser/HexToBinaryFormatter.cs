@@ -1,11 +1,40 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace SysadminsLV.Asn1Parser;
 static class HexToBinaryFormatter {
     static readonly Char[] _delimiters = [' ', '-', ':', '\t', '\n', '\r'];
 
-    // the same decoder for Hex and HexRaw
+    public static Boolean TryProbeHexRaw(ReadOnlySpan<Char> input, out ReadOnlySpan<Char> hex) {
+        hex = input.Trim();
+        if ((hex.Length & 1) != 0) {
+            return false;
+        }
+        foreach (Char c in hex) {
+            if (!testHexChar(c)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static Byte[]? FromHexRaw(ReadOnlySpan<Char> input) {
+        if (!TryProbeHexRaw(input, out ReadOnlySpan<Char> hex)) {
+            return null;
+        }
+        if (hex.IsEmpty) {
+            return [];
+        }
+        Byte[] bytes = new Byte[hex.Length / 2];
+        for (Int32 i = 0; i < bytes.Length; i++) {
+            Int32 offset = i * 2;
+            bytes[i] = (Byte)(hexCharToByte(hex[offset]) << 4 | hexCharToByte(hex[offset + 1]));
+        }
+
+        return bytes;
+    }
+
     /* Rules:
      * 1) hex octet must be paired with hex chars, e.g. 0f, 08, not 8, f.
      * 2) each octet is separated by one or more delimiter chars
