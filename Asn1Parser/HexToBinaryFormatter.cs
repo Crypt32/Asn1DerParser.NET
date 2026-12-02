@@ -12,8 +12,9 @@ static class HexToBinaryFormatter {
     /* Rules:
      * 1) Must contain only hex chars, no delimiters allowed.
      */
-    public static Boolean TryProbeHexRaw(ReadOnlySpan<Char> input, out ReadOnlySpan<Char> hex) {
+    public static Boolean TryProbeHexRaw(ReadOnlySpan<Char> input, out ReadOnlySpan<Char> hex, out Int32 byteCount) {
         hex = input.Trim();
+        byteCount = 0;
         if ((hex.Length & 1) != 0) {
             return false;
         }
@@ -23,17 +24,19 @@ static class HexToBinaryFormatter {
             }
         }
 
+        byteCount = hex.Length / 2;
+
         return true;
     }
 
     public static Byte[]? FromHexRaw(ReadOnlySpan<Char> input) {
-        if (!TryProbeHexRaw(input, out ReadOnlySpan<Char> hex)) {
+        if (!TryProbeHexRaw(input, out ReadOnlySpan<Char> hex, out Int32 byteCount)) {
             return null;
         }
         if (hex.IsEmpty) {
             return [];
         }
-        Byte[] bytes = new Byte[hex.Length / 2];
+        Byte[] bytes = new Byte[byteCount];
         for (Int32 i = 0; i < bytes.Length; i++) {
             Int32 offset = i * 2;
             bytes[i] = (Byte)(hexCharToByte(hex[offset]) << 4 | hexCharToByte(hex[offset + 1]));
@@ -66,6 +69,7 @@ static class HexToBinaryFormatter {
 
     static Boolean scanHex(ReadOnlySpan<Char> input, Span<Byte> destination, out Int32 byteCount) {
         byteCount = 0;
+        Int32 count = 0;
         Int32 offset = 0;
         while (offset < input.Length && testDelimiter(input[offset])) {
             offset++;
@@ -76,9 +80,9 @@ static class HexToBinaryFormatter {
                 return false;
             }
             if (!destination.IsEmpty) {
-                destination[byteCount] = (Byte)((hexCharToByte(input[offset]) << 4) | hexCharToByte(input[offset + 1]));
+                destination[count] = (Byte)((hexCharToByte(input[offset]) << 4) | hexCharToByte(input[offset + 1]));
             }
-            byteCount++;
+            count++;
             offset += 2;
 
             if (offset < input.Length && !testDelimiter(input[offset])) {
@@ -89,7 +93,12 @@ static class HexToBinaryFormatter {
             }
         }
 
-        return byteCount >= 2;
+        if (count < 2) {
+            return false;
+        }
+        byteCount = count;
+
+        return true;
     }
     /* Rules:
      * 1) hex octets must be complete and separated by one or more delimiter chars.
