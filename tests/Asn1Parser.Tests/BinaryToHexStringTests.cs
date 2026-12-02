@@ -148,6 +148,12 @@ public class BinaryToHexStringTests {
         Assert.EndsWith("\r\n10000    00\r\n", actual);
     }
 
+    [TestMethod]
+    public void HexAsciiColumnFollowsExpandedAddress() {
+        String actual = AsnFormatter.BinaryToString(new Byte[0x10001], EncodingType.HexAsciiAddress);
+        Assert.EndsWith("\r\n10000    00" + new String(' ', 49) + ".\r\n", actual);
+    }
+
     static TestDataRow<HexTestCaseRow> testDataRow(HexTestCaseRow testCase) {
         return new TestDataRow<HexTestCaseRow>(testCase) { DisplayName = testCase.ToString() };
     }

@@ -1,6 +1,5 @@
 using System;
 using System.Buffers.Text;
-using System.Globalization;
 using System.Text;
 using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
 
@@ -87,29 +86,14 @@ static class BinaryToStringFormatter {
         Int32 totalRows = rawData.IsEmpty ? 0 : rowBreaks + 1;
         Int32 extraSpaces = separators / 8 - rowBreaks;
         Int32 bufferSize = checked(rawData.Length * 2 + separators + extraSpaces
-            + rowBreaks * (eol.Length - 1) + totalRows * (addrLength + 4) + eof.Length);
+            + rowBreaks * (eol.Length - 1) + getAddressPaneLength(rawData.Length, totalRows, addrLength) + eof.Length);
         String digits = forceUpperCase ? "0123456789ABCDEF" : "0123456789abcdef";
-        // Address padding sets a minimum width. Larger offsets can use more digits.
-        for (Int64 threshold = 1L << (addrLength * 4); threshold < rawData.Length; threshold <<= 4) {
-            bufferSize = checked(bufferSize + (Int32)((rawData.Length - 1 - threshold) / 16 + 1));
-        }
 
         var sb = new StringBuilder(bufferSize);
         Int32 addressShift = (addrLength - 1) * 4;
         for (Int32 index = 0; index < rawData.Length; index++) {
             if (index % 16 == 0) {
-                // check if the current index exceeds the current address width. If so, increase the width by 1 hex digit.
-                // succeeds only when extra digit (excluding leading zeros) are needed, e.g. 0x10000 requires 5 hex digits,
-                // but 0x0ffff requires only 4 hex digits.
-                if (index >= (1L << (addressShift + 4))) {
-                    addressShift += 4;
-                }
-                // write the address in hex char by char, using the current address width
-                for (Int32 shift = addressShift; shift >= 0; shift -= 4) {
-                    // write the hex digit for the current 4-bit nibble
-                    sb.Append(digits[(index >> shift) & 0xF]);
-                }
-                sb.Append("    ");
+                appendAddress(sb, index, digits, ref addressShift);
             }
             sb.AppendHexOctet(rawData[index], forceUpperCase);
 
@@ -137,6 +121,15 @@ static class BinaryToStringFormatter {
         return sb.Append(eof).ToString();
     }
     public static String ToHexAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
+        return toHexWithAscii(rawData, format, forceUpperCase, includeAddress: false);
+    }
+
+    public static String ToHexAddressAndAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
+        return toHexWithAscii(rawData, format, forceUpperCase, includeAddress: true);
+    }
+
+    // unified function to write hex and ascii with or without address prefix. This is used to avoid code duplication between ToHexAscii and ToHexAddressAndAscii.
+    static String toHexWithAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase, Boolean includeAddress) {
         const Int32 bytesPerRow = 16;
         const Int32 halfRowWidth = bytesPerRow / 2;
         const Int32 asciiColumn = 51;
@@ -144,26 +137,35 @@ static class BinaryToStringFormatter {
         String eof = format.GetEndOfLine();
         String eol = format == EncodingFormat.NOCR ? "\n" : "\r\n";
         Int32 rowCount = rawData.IsEmpty ? 0 : (rawData.Length - 1) / bytesPerRow + 1;
-        Int32 length = checked(rawData.Length + rowCount * asciiColumn + Math.Max(0, rowCount - 1) * eol.Length + eof.Length);
+        Int32 addrLength = includeAddress ? getAddrLength(rawData.Length) : 0;
+        Int32 addressPaneLength = includeAddress ? getAddressPaneLength(rawData.Length, rowCount, addrLength) : 0;
+        Int32 length = checked(rawData.Length + rowCount * asciiColumn + Math.Max(0, rowCount - 1) * eol.Length
+            + addressPaneLength + eof.Length);
         var sb = new StringBuilder(length);
+        String digits = forceUpperCase ? "0123456789ABCDEF" : "0123456789abcdef";
+        Int32 addressShift = (addrLength - 1) * 4;
+        Int32 offset = 0;
 
         while (!rawData.IsEmpty) {
-            Int32 rowStart = sb.Length;
+            if (includeAddress) {
+                appendAddress(sb, offset, digits, ref addressShift);
+            }
+            Int32 hexStart = sb.Length;
             ReadOnlySpan<Byte> row = rawData.Slice(0, Math.Min(bytesPerRow, rawData.Length));
             for (Int32 index = 0; index < row.Length; index++) {
                 if (index > 0) {
-                    // inserts 1 space before each octet and adds extra space after the 8th octet, except for the first octet in a row
                     sb.Append(' ', index == halfRowWidth ? 2 : 1);
                 }
                 sb.AppendHexOctet(row[index], forceUpperCase);
             }
 
-            // append padding between last octet and where ascii pane begins. ASCII pane offset is fixed in this encoding
-            sb.Append(' ', asciiColumn - (sb.Length - rowStart));
+            // Align ASCII relative to the hex column, after any address prefix.
+            sb.Append(' ', asciiColumn - (sb.Length - hexStart));
             foreach (Byte value in row) {
                 sb.Append(value is >= 32 and <= 126 ? (Char)value : '.');
             }
 
+            offset += row.Length;
             rawData = rawData.Slice(row.Length);
             if (!rawData.IsEmpty) {
                 sb.Append(eol);
@@ -172,51 +174,7 @@ static class BinaryToStringFormatter {
 
         return sb.Append(eof).ToString();
     }
-    public static String ToHexAddressAndAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
-        var sb = new StringBuilder();
-        var ascii = new StringBuilder(16);
-        Int32 addrLength = getAddrLength(rawData.Length);
-        Int32 rowCount = 0;
-        for (Int32 index = 0; index < rawData.Length; index++) {
-            if (index % 16 == 0) {
-                String hexAddress = Convert.ToString(rowCount, 16).PadLeft(addrLength, '0');
-                if (forceUpperCase) {
-                    hexAddress = hexAddress.ToUpper(CultureInfo.InvariantCulture);
-                }
-                sb.Append(hexAddress);
-                sb.Append("    ");
-                rowCount += 16;
-            }
-            sb.AppendHexOctet(rawData[index], forceUpperCase);
-            Char c = rawData[index] < 32 || rawData[index] > 126
-                ? '.'
-                : (Char)rawData[index];
-            ascii.Append(c);
 
-            Boolean isLast = index + 1 == rawData.Length;
-
-            if ((index + 1) % 16 == 0) {
-                sb.Append("   ");
-                sb.Append(ascii);
-                ascii.Clear();
-                if (!isLast) {
-                    // if current octet is the last octet in a row, append EOL format
-                    sb.Append(format == EncodingFormat.NOCR ? '\n' : "\r\n");
-                }
-            } else if ((index + 1) % 8 == 0) {
-                sb.Append("  ");
-            } else {
-                sb.Append(' ');
-            }
-            // handle last byte to complete partial ASCII panel.
-            if (isLast && ascii.Length > 0) {
-                sb.Append(getAsciiPadding(index + 1));
-                sb.Append(ascii);
-            }
-        }
-
-        return sb.Append(format.GetEndOfLine()).ToString();
-    }
     public static String ToBase64(ReadOnlySpan<Byte> rawData, EncodingType encoding, EncodingFormat format) {
         const Int32 encodedRowLength = 64;
         const Int32 inputRowLength = encodedRowLength / 4 * 3;
@@ -274,14 +232,27 @@ static class BinaryToStringFormatter {
 
     #region helper methods
 
-    static String getAsciiPadding(Int32 index) {
-        Int32 remainder = index % 16;
-        if (remainder > 7) {
-            return new String(' ', (17 - remainder) * 3 - 1);
+    static void appendAddress(StringBuilder sb, Int32 offset, String digits, ref Int32 addressShift) {
+        // A new hex digit is needed when the offset exceeds the current width, e.g. 0x10000 after 0xFFFF.
+        if (offset >= (1L << (addressShift + 4))) {
+            addressShift += 4;
         }
-
-        return new String(' ', (17 - remainder) * 3);
+        // Write the most significant digit first, moving four bits at a time.
+        for (Int32 shift = addressShift; shift >= 0; shift -= 4) {
+            sb.Append(digits[(offset >> shift) & 0xF]);
+        }
+        sb.Append("    ");
     }
+
+    static Int32 getAddressPaneLength(Int32 inputLength, Int32 rowCount, Int32 addrLength) {
+        Int32 length = checked(rowCount * (addrLength + 4));
+        // Address padding sets a minimum width. Count the extra digit on each row beyond each threshold.
+        for (Int64 threshold = 1L << (addrLength * 4); threshold < inputLength; threshold <<= 4) {
+            length = checked(length + (Int32)((inputLength - 1 - threshold) / 16 + 1));
+        }
+        return length;
+    }
+
     static Int32 getAddrLength(Int32 size) {
         Int32 div = size / 16;
         if (size % 16 > 0) { div++; }
