@@ -158,19 +158,25 @@ static class Base64ToBinaryFormatter {
     /// </param>
     /// <param name="requestedEncoding">The Base64 or PEM format to check.</param>
     /// <param name="binaryLength">When this method returns, contains the decoded byte count on success, or zero on failure.</param>
+    /// <param name="offset">Character offset of the selected fragment.</param>
+    /// <param name="length">Length of the selected fragment in characters.</param>
     /// <returns>
     /// <see langword="true"/> if the input contains valid Base64-encoded data, with or without PEM headers; otherwise, <see langword="false"/>.
     /// </returns>
-    public static Boolean TryProbeBase64(String input, EncodingType requestedEncoding, out Boolean hasHeaders, out ReadOnlySpan<Char> label, out Int32 binaryLength) {
+    public static Boolean TryProbeBase64(ReadOnlySpan<Char> input, EncodingType requestedEncoding, out Boolean hasHeaders, out ReadOnlySpan<Char> label, out Int32 binaryLength, out Int32 offset, out Int32 length) {
         hasHeaders = false;
         label = default;
         binaryLength = 0;
-        ReadOnlySpan<Char> remaining = input.AsSpan();
+        offset = 0;
+        length = 0;
+        ReadOnlySpan<Char> remaining = input;
         if (requestedEncoding is EncodingType.Base64 or EncodingType.Base64Any) {
             remaining = remaining.TrimStart();
             ReadOnlySpan<Char> rawBody = remaining.TrimEnd();
             if (scanBase64Body(rawBody, out Int32 rawLength, out Int32 rawByteCount) && rawLength == rawBody.Length) {
                 binaryLength = rawByteCount;
+                offset = input.Length - remaining.Length;
+                length = rawBody.Length;
 
                 return true;
             }
@@ -184,22 +190,29 @@ static class Base64ToBinaryFormatter {
         ReadOnlySpan<Char> requiredLabel = requestedEncoding is EncodingType.Base64Any or EncodingType.Base64Header
             ? default
             : PemHeader.GetHeader(requestedEncoding).Header.AsSpan();
-        hasHeaders = tryProbePem(remaining, requiredLabel, out label, out binaryLength);
+        hasHeaders = tryProbePem(remaining, requiredLabel, out label, out binaryLength, out offset, out length);
+        if (hasHeaders) {
+            offset += input.Length - remaining.Length;
+        }
 
         return hasHeaders;
     }
 
-    static Boolean tryProbePem(ReadOnlySpan<Char> remaining, ReadOnlySpan<Char> requiredLabel, out ReadOnlySpan<Char> label, out Int32 binaryLength) {
+    static Boolean tryProbePem(ReadOnlySpan<Char> remaining, scoped ReadOnlySpan<Char> requiredLabel, out ReadOnlySpan<Char> label, out Int32 binaryLength, out Int32 offset, out Int32 length) {
         const String begin = "-----BEGIN ";
         const String end = "-----END ";
         const String delimiter = "-----";
         label = default;
         binaryLength = 0;
+        offset = 0;
+        length = 0;
+        Int32 inputLength = remaining.Length;
         while (true) {
             Int32 beginOffset = remaining.IndexOf(begin.AsSpan());
             if (beginOffset < 0) {
                 return false;
             }
+            Int32 blockStart = inputLength - remaining.Length + beginOffset;
             remaining = remaining.Slice(beginOffset + begin.Length);
             Int32 labelLength = remaining.IndexOf(delimiter.AsSpan());
             if (labelLength < 0) {
@@ -238,6 +251,15 @@ static class Base64ToBinaryFormatter {
                 label = beginLabel;
             }
             binaryLength = bodyByteCount;
+            offset = blockStart;
+            Int32 footerLength = beginLabel.Length + delimiter.Length;
+            if (!matchingLabels) {
+                Int32 lineEnd = footer.IndexOfAny('\r', '\n');
+                ReadOnlySpan<Char> footerLine = lineEnd < 0 ? footer : footer.Slice(0, lineEnd);
+                Int32 footerDelimiter = footerLine.IndexOf(delimiter.AsSpan());
+                footerLength = footerDelimiter < 0 ? footerLine.Length : footerDelimiter + delimiter.Length;
+            }
+            length = inputLength - footer.Length + footerLength - blockStart;
 
             return true;
         }
