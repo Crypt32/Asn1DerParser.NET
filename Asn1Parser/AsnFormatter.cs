@@ -123,7 +123,7 @@ public static class AsnFormatter {
                 EncodingType.HexRaw          => HexToBinaryFormatter.FromHexRaw(input.AsSpan()),
                 EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input.AsSpan()),
                 EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input.AsSpan()),
-                EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input),
+                EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input.AsSpan()),
                 EncodingType.HexAny          => HexToBinaryFormatter.FromHexAny(input),
                 _                 => throw new ArgumentException("Invalid encoding type is specified.")
             };
@@ -157,15 +157,11 @@ public static class AsnFormatter {
         if (HexToBinaryFormatter.TryProbeHexAddr(input.AsSpan(), out _)) {
             return EncodingType.HexAddress;
         }
-        ReadOnlySpan<Char> trimmed = input.AsSpan().TrimStart();
-        if (HexToBinaryFormatter.HasAddressPrefix(trimmed)) {
-            return HexToBinaryFormatter.TryProbeHexAscii(trimmed, out _, hasAddress: true)
-                ? EncodingType.HexAsciiAddress
-                : EncodingType.Binary;
-        }
-        Byte[]? rawBytes = HexToBinaryFormatter.FromHexAddrAscii(input);
-        if (rawBytes is not null) {
+        if (HexToBinaryFormatter.TryProbeHexAddrAscii(input.AsSpan(), out _)) {
             return EncodingType.HexAsciiAddress;
+        }
+        if (HexToBinaryFormatter.HasAddressPrefix(input.AsSpan().TrimStart())) {
+            return EncodingType.Binary;
         }
         if (HexToBinaryFormatter.TryProbeHex(input.AsSpan(), out _)) {
             return EncodingType.Hex;
