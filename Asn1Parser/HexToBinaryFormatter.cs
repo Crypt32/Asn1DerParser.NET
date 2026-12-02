@@ -118,7 +118,7 @@ static class HexToBinaryFormatter {
     /* Rules:
      * 1) Trim leading and trailing whitespace from the entire input.
      * 2) Address lines are separated by CR, LF or CRLF. Blank lines and indentation are allowed.
-     * 3) An address is a run of 4 to 8 hex chars followed by at least one space or tab.
+     * 3) An address has an optional 0x prefix, then 4 to 8 hex chars, an optional colon, and at least one space or tab.
      * 4) Each address line contains 1 to 16 complete two-digit hex octets.
      * 5) Adjacent octets are separated by one or more delimiter chars on the same line.
      * 6) Only spaces and tabs may follow the last octet on a line.
@@ -145,20 +145,9 @@ static class HexToBinaryFormatter {
             line = line.TrimEnd(" \t".AsSpan());
 
             // attempt to read address field.
-            Int32 offset = 0;
-            while (offset < line.Length && offset < 8 && testHexChar(line[offset])) {
-                offset++;
-            }
-
-            // R3: address field must contain 4 to 8 hex chars and be followed by at least one space or tab.
-            if (offset < 4 || offset == line.Length || line[offset] is not (' ' or '\t')) {
+            if (!tryReadAddress(line, out Int32 offset)) {
                 return false;
             }
-
-            // feed cursor to the first non-whitespace char after address field. If line is empty, break the loop.
-            do {
-                offset++;
-            } while (offset < line.Length && line[offset] is ' ' or '\t');
 
             // R4-R6, try to read octets until the end of the line. If line is empty, break the loop.
             Int32 octetCount = 0;
@@ -192,18 +181,18 @@ static class HexToBinaryFormatter {
         return count != 0;
     }
 
-    public static Boolean TryProbeHexAscii(ReadOnlySpan<Char> input, out Int32 byteCount) {
-        return scanHexAscii(input.TrimStart(), default, out byteCount);
+    public static Boolean TryProbeHexAscii(ReadOnlySpan<Char> input, out Int32 byteCount, Boolean hasAddress = false) {
+        return scanHexAscii(input.TrimStart(), default, out byteCount, hasAddress);
     }
 
-    public static Byte[]? FromHexAscii(ReadOnlySpan<Char> input) {
+    public static Byte[]? FromHexAscii(ReadOnlySpan<Char> input, Boolean hasAddress = false) {
         input = input.TrimStart();
-        if (!scanHexAscii(input, default, out Int32 byteCount)) {
+        if (!scanHexAscii(input, default, out Int32 byteCount, hasAddress)) {
             return null;
         }
 
         Byte[] bytes = new Byte[byteCount];
-        scanHexAscii(input, bytes, out _);
+        scanHexAscii(input, bytes, out _, hasAddress);
 
         return bytes;
     }
@@ -214,7 +203,7 @@ static class HexToBinaryFormatter {
      * 3) After an octet, a tab, three or more spaces, or a non-hex char starts the ASCII section.
      * 4) The ASCII section contains exactly one character per octet and ends at CR, LF or end of input.
      */
-    static Boolean scanHexAscii(ReadOnlySpan<Char> input, Span<Byte> destination, out Int32 byteCount) {
+    static Boolean scanHexAscii(ReadOnlySpan<Char> input, Span<Byte> destination, out Int32 byteCount, Boolean hasAddress) {
         byteCount = 0;
         Int32 count = 0;
         while (!input.IsEmpty) {
@@ -228,6 +217,9 @@ static class HexToBinaryFormatter {
             }
 
             Int32 offset = 0;
+            if (hasAddress && !tryReadAddress(line, out offset)) {
+                return false;
+            }
             Int32 octetCount = 0;
             while (true) {
                 // if we reached 16 octets, or there are less than 2 chars left in the line, or the next two chars are not hex, return false
@@ -292,6 +284,9 @@ static class HexToBinaryFormatter {
      * same for 'fromHexAddr' and 'fromHexAddrAscii'
      */
     public static Byte[]? FromHexAddrAscii(String input) {
+        if (HasAddressPrefix(input.AsSpan().TrimStart())) {
+            return FromHexAscii(input.AsSpan(), hasAddress: true);
+        }
         Byte octetCount = 0;
         Boolean addressReached = false, asciiReached = false;
         String ascii = String.Empty;
@@ -386,11 +381,39 @@ static class HexToBinaryFormatter {
     }
 
     public static Byte[]? FromHexAny(String input) {
-        return FromHexAddr(input.AsSpan()) ??
-            FromHexAddrAscii(input) ??
-            FromHex(input.AsSpan()) ??
-            FromHexRaw(input.AsSpan()) ??
-            FromHexAscii(input.AsSpan());
+        ReadOnlySpan<Char> text = input.AsSpan();
+        Byte[]? bytes = FromHexAddr(text) ?? FromHexAddrAscii(input);
+        if (bytes is not null || HasAddressPrefix(text.TrimStart())) {
+            return bytes;
+        }
+
+        return FromHex(text) ?? FromHexRaw(text) ?? FromHexAscii(text);
+    }
+
+    public static Boolean HasAddressPrefix(ReadOnlySpan<Char> input) {
+        return input.Length >= 2 && input[0] == '0' && input[1] is 'x' or 'X';
+    }
+
+    static Boolean tryReadAddress(ReadOnlySpan<Char> line, out Int32 offset) {
+        Int32 start = HasAddressPrefix(line) ? 2 : 0;
+        offset = start;
+        while (offset < line.Length && offset - start < 8 && testHexChar(line[offset])) {
+            offset++;
+        }
+        if (offset - start < 4 || offset == line.Length) {
+            return false;
+        }
+        if (line[offset] == ':') {
+            offset++;
+        }
+        if (offset == line.Length || line[offset] is not (' ' or '\t')) {
+            return false;
+        }
+        do {
+            offset++;
+        } while (offset < line.Length && line[offset] is ' ' or '\t');
+
+        return offset < line.Length;
     }
 
     // unchecked.

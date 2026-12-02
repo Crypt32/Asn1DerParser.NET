@@ -20,6 +20,43 @@ public class HexStringToBinaryTests {
     }
 
     [TestMethod]
+    [DataRow(" \t0x0000\t41\r\n 0X00001 42", EncodingType.HexAddress)]
+    [DataRow("0000 41\r\n 0x00000010 42", EncodingType.HexAddress)]
+    [DataRow("0000: 41\r\n 00000010:\t42", EncodingType.HexAddress)]
+    [DataRow("0x0000:\t41\r\n 0X00001: 42", EncodingType.HexAddress)]
+    [DataRow(" \t0x0000\t41\t!\r\n 0010 42   B", EncodingType.HexAsciiAddress)]
+    [DataRow("0x0000: 41\tA\r\n 0010:\t42   B", EncodingType.HexAsciiAddress)]
+    public void HexAddressPrefixSupportsAddressFormats(String input, EncodingType expected) {
+        Byte[] bytes = { 0x41, 0x42 };
+        Assert.AreEqual(expected, AsnFormatter.TestInputString(input));
+        Assert.AreSequenceEqual(bytes, AsnFormatter.StringToBinary(input, expected));
+        Assert.AreSequenceEqual(bytes, AsnFormatter.StringToBinary(input, EncodingType.HexAny));
+    }
+
+    [TestMethod]
+    [DataRow("0x4142")]
+    [DataRow("0x41424344")]
+    [DataRow("0x000 41")]
+    [DataRow("0x000000000 41")]
+    [DataRow("0x0000:41")]
+    [DataRow("0x0000:\r\n41")]
+    [DataRow("0x0000 41\r\n42-43")]
+    [DataRow("0x0000\t41\tABC")]
+    public void HexAddressPrefixRequiresAValidAddressDump(String input) {
+        Assert.AreEqual(EncodingType.Binary, AsnFormatter.TestInputString(input));
+        Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(input, EncodingType.HexAny));
+    }
+
+    [TestMethod]
+    [DataRow("0x414243", EncodingType.Base64)]
+    [DataRow("0x 0000 41", EncodingType.Base64)]
+    [DataRow("0x!\n-----BEGIN TEST-----\nAQID\n-----END TEST-----", EncodingType.Base64Header)]
+    public void HexAddressPrefixDoesNotOverrideBase64Detection(String input, EncodingType expected) {
+        Assert.AreEqual(expected, AsnFormatter.TestInputString(input));
+        Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(input, EncodingType.HexAny));
+    }
+
+    [TestMethod]
     [DataRow("41 42   AB", "4142")]
     [DataRow("41 42\tAB", "4142")]
     [DataRow("41  42 ::", "4142")]
@@ -64,6 +101,7 @@ public class HexStringToBinaryTests {
     [DataRow("000 0a")]
     [DataRow("000000000 0a")]
     [DataRow("0000:0a")]
+    [DataRow("0000:: 0a")]
     [DataRow("0000 0 a")]
     [DataRow("0000 0aB1")]
     [DataRow("0000 0a --")]
