@@ -165,7 +165,7 @@ public static class AsnFormatter {
         if (HexToBinaryFormatter.TryProbeHex(input.AsSpan(), out _)) {
             return EncodingType.Hex;
         }
-        if (HexToBinaryFormatter.TryProbeHexRaw(input.AsSpan(), out _)) {
+        if (HexToBinaryFormatter.TryProbeHexRaw(input.AsSpan(), out _, out _)) {
             return EncodingType.HexRaw;
         }
         rawBytes = HexToBinaryFormatter.FromHexAscii(input);
