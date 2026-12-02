@@ -121,7 +121,7 @@ public static class AsnFormatter {
                 EncodingType.StringAny => fromStringAny(input),
                 EncodingType.Hex             => HexToBinaryFormatter.FromHex(input.AsSpan()),
                 EncodingType.HexRaw          => HexToBinaryFormatter.FromHexRaw(input.AsSpan()),
-                EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input),
+                EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input.AsSpan()),
                 EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input),
                 EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input),
                 EncodingType.HexAny          => HexToBinaryFormatter.FromHexAny(input),
@@ -154,11 +154,10 @@ public static class AsnFormatter {
         if (Base64ToBinaryFormatter.TryProbeBase64(input, out Boolean hasHeaders, out ReadOnlySpan<Char> label)) {
             return hasHeaders ? PemHeader.GetEncoding(label) : EncodingType.Base64;
         }
-        Byte[]? rawBytes = HexToBinaryFormatter.FromHexAddr(input);
-        if (rawBytes is not null) {
+        if (HexToBinaryFormatter.TryProbeHexAddr(input.AsSpan(), out _)) {
             return EncodingType.HexAddress;
         }
-        rawBytes = HexToBinaryFormatter.FromHexAddrAscii(input);
+        Byte[]? rawBytes = HexToBinaryFormatter.FromHexAddrAscii(input);
         if (rawBytes is not null) {
             return EncodingType.HexAsciiAddress;
         }

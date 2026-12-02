@@ -4,13 +4,10 @@ using System.Collections.Generic;
 namespace SysadminsLV.Asn1Parser;
 static class HexToBinaryFormatter {
     static readonly Char[] _delimiters = [' ', '-', ':', '\t', '\n', '\r'];
-    /* General rules:
-     * 1) leading and trailing whitespace is allowed and will be trimmed.
-     */
-
 
     /* Rules:
-     * 1) Must contain only hex chars, no delimiters allowed.
+     * 1) Trim leading and trailing whitespace from the entire input.
+     * 2) Must contain only hex chars, no delimiters allowed.
      */
     public static Boolean TryProbeHexRaw(ReadOnlySpan<Char> input, out ReadOnlySpan<Char> hex, out Int32 byteCount) {
         hex = input.Trim();
@@ -46,10 +43,11 @@ static class HexToBinaryFormatter {
     }
 
     /* Rules:
-     * 1) hex octet must be paired with hex chars, e.g. 0f, 08, not 8, f.
-     * 2) adjacent octets must be separated by one or more delimiter chars.
-     * 3) at least two octets and an internal delimiter are required.
-     * 4) delimiter runs are also allowed before the first and after the last octet.
+     * 1) Trim leading and trailing whitespace from the entire input.
+     * 2) hex octet must be paired with hex chars, e.g. 0f, 08, not 8, f.
+     * 3) adjacent octets must be separated by one or more delimiter chars.
+     * 4) at least two octets and an internal delimiter are required.
+     * 5) delimiter runs are also allowed before the first and after the last octet.
      */
     public static Boolean TryProbeHex(ReadOnlySpan<Char> input, out Int32 byteCount) {
         return scanHex(input.Trim(), default, out byteCount);
@@ -101,78 +99,98 @@ static class HexToBinaryFormatter {
         return true;
     }
     /* Rules:
-     * 1) hex octets must be complete and separated by one or more delimiter chars.
-     * 2) address field must be 4, 6 or 8 chars only. Must contain only hex chars
-     * 3) address can follow and followed by one or more delimiter chars.
-     * 4) next address field may appear only when 16 octets are calculated in previous line.
-     * 5) address field may be the only field in the line.
+     * 1) Trim leading and trailing whitespace from the entire input.
+     * 2) Address lines are separated by CR, LF or CRLF. Blank lines and indentation are allowed.
+     * 3) An address is a run of 4 to 8 hex chars followed by at least one space or tab.
+     * 4) Each address line contains 1 to 16 complete two-digit hex octets.
+     * 5) Adjacent octets are separated by one or more delimiter chars on the same line.
+     * 6) Only spaces and tabs may follow the last octet on a line.
      */
-    public static Byte[]? FromHexAddr(String input) {
-        Byte octetCount = 0;
-        Boolean addressReached = false;
-        var bytes = new List<Byte>(input.Length / 3);
-        for (Int32 i = 0; i < input.Length; i++) {
-            if (octetCount == 0 && !addressReached) {
-                // attempt to resolve if address octet is reached
-                if (testHexChar(input[i])) {
-                    Int32 remaining = input.Length - i - 1;
-                    Boolean eof = false;
-                    if (remaining >= 8) {
-                        remaining = 8;
-                    } else {
-                        // last line and we may expect only address field without any hex data
-                        eof = true;
-                    }
-                    if (i + 4 < input.Length) {
-                        Int32 addrEndIndex = input.IndexOfAny(_delimiters, i, remaining);
-                        // if there are no valid whitespace within 8 chars, invalidate string
-                        if (addrEndIndex < 0) {
-                            // we reached end of file and there is address field without hex bytes
-                            if (eof) {
-                                i += remaining;
-                                continue;
-                            }
-                            return null;
-                        }
-                        for (Int32 n = i; n < addrEndIndex; n++) {
-                            // invalidate string if address field do not contain valid hex char
-                            if (!testHexChar(input[n])) {
-                                return null;
-                            }
-                        }
-                        // if we reached so far, move pointer to first whitespace char after address field
-                        i = addrEndIndex;
-                        addressReached = true;
-                    }
-                } else if (!testWhitespaceLimited(input[i])) {
-                    // invalidate the string if address field do not contain hex or limited whitespace char
-                    return null;
-                }
+    public static Boolean TryProbeHexAddr(ReadOnlySpan<Char> input, out Int32 byteCount) {
+        return scanHexAddr(input.Trim(), default, out byteCount);
+    }
+
+    public static Byte[]? FromHexAddr(ReadOnlySpan<Char> input) {
+        input = input.Trim();
+        if (!scanHexAddr(input, default, out Int32 byteCount)) {
+            return null;
+        }
+
+        Byte[] bytes = new Byte[byteCount];
+        scanHexAddr(input, bytes, out _);
+
+        return bytes;
+    }
+
+    static Boolean scanHexAddr(ReadOnlySpan<Char> input, Span<Byte> destination, out Int32 byteCount) {
+        byteCount = 0;
+        Int32 count = 0;
+        while (!input.IsEmpty) {
+            Int32 lineStart = 0;
+            // R1: feed cursor to first non-whitespace char. If line is empty, break the loop.
+            while (lineStart < input.Length && testWhitespace(input[lineStart])) {
+                lineStart++;
             }
-            if (octetCount == 16) {
-                // allow only ' ', '\t' and '\r'  Wait for '\n' and reset octet count.
-                if (input[i] == '\n') {
-                    octetCount = 0;
-                    addressReached = false;
-                } else if (!testWhitespaceLimited(input[i])) {
-                    return null;
+            input = input.Slice(lineStart);
+            if (input.IsEmpty) {
+                break;
+            }
+
+            Int32 lineEnd = input.IndexOfAny('\r', '\n');
+
+            // read line and trim trailing whitespace. If line is empty, break the loop.
+            ReadOnlySpan<Char> line = lineEnd < 0 ? input : input.Slice(0, lineEnd);
+            input = lineEnd < 0 ? default : input.Slice(lineEnd + 1);
+            line = line.TrimEnd(" \t".AsSpan());
+
+            // attempt to read address field.
+            Int32 offset = 0;
+            while (offset < line.Length && offset < 8 && testHexChar(line[offset])) {
+                offset++;
+            }
+
+            // R3: address field must contain 4 to 8 hex chars and be followed by at least one space or tab.
+            if (offset < 4 || offset == line.Length || line[offset] is not (' ' or '\t')) {
+                return false;
+            }
+
+            // feed cursor to the first non-whitespace char after address field. If line is empty, break the loop.
+            do {
+                offset++;
+            } while (offset < line.Length && line[offset] is ' ' or '\t');
+
+            // R4-R6, try to read octets until the end of the line. If line is empty, break the loop.
+            Int32 octetCount = 0;
+            while (offset < line.Length) {
+                if (octetCount == 16 || line.Length - offset < 2 || !testHexChar(line[offset]) || !testHexChar(line[offset + 1])) {
+                    return false;
                 }
-            } else {
-                if (testHexChar(input[i]) && i + 1 < input.Length && testHexChar(input[i + 1])) {
-                    bytes.Add((Byte)(hexCharToByte(input[i]) << 4 | hexCharToByte(input[i + 1])));
-                    // octet pair must be followed by delimiter.
-                    if (i + 2 < input.Length) {
-                        if (!testDelimiter(input[i + 2])) { return null; }
-                    }
-                    octetCount++;
-                    i++;
-                } else if (!testDelimiter(input[i])) {
-                    return null;
+                if (!destination.IsEmpty) {
+                    destination[count] = (Byte)((hexCharToByte(line[offset]) << 4) | hexCharToByte(line[offset + 1]));
+                }
+                count++;
+                octetCount++;
+                offset += 2;
+                if (offset == line.Length) {
+                    break;
+                }
+                if (!testDelimiter(line[offset])) {
+                    return false;
+                }
+                do {
+                    offset++;
+                } while (offset < line.Length && testDelimiter(line[offset]));
+                if (offset == line.Length) {
+                    return false;
                 }
             }
         }
-        return bytes.ToArray();
+
+        byteCount = count;
+
+        return count != 0;
     }
+
     /* Rules:
      * 1) if line is full (16 octets) loop until first non whitespace character. Once reached, start ascii decoding
      * 2) before and after ascii only whitespace chars are allowed. EOL = true
@@ -345,7 +363,7 @@ static class HexToBinaryFormatter {
     }
 
     public static Byte[]? FromHexAny(String input) {
-        return FromHexAddr(input) ??
+        return FromHexAddr(input.AsSpan()) ??
             FromHexAddrAscii(input) ??
             FromHex(input.AsSpan()) ??
             FromHexRaw(input.AsSpan()) ??

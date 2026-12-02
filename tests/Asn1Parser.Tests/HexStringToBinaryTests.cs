@@ -20,6 +20,42 @@ public class HexStringToBinaryTests {
     }
 
     [TestMethod]
+    [DataRow("fff0 0a", "10000\tB1", "\r")]
+    [DataRow("001000 0a", "0010010\tB1", "\n")]
+    [DataRow("00000000 0a", "00000010\tB1", "\r\n")]
+    [DataRow("0000 0a", "0001 B1", "\r\n \t\r\n")]
+    public void HexAddressAcceptsIndentedAddressesAndShortRows(String first, String second, String lineBreak) {
+        String input = $"\u2003\t{first} \t{lineBreak} \t{second}\u00a0";
+        Assert.AreSequenceEqual(new Byte[] { 0x0a, 0xb1 }, AsnFormatter.StringToBinary(input, EncodingType.HexAddress));
+    }
+
+    [TestMethod]
+    [DataRow("0000")]
+    [DataRow("0000 \t")]
+    [DataRow("0000\r\n 0a")]
+    [DataRow("0000 0a\n0010")]
+    [DataRow("000 0a")]
+    [DataRow("000000000 0a")]
+    [DataRow("0000:0a")]
+    [DataRow("0000 0 a")]
+    [DataRow("0000 0aB1")]
+    [DataRow("0000 0a --")]
+    [DataRow("0000 0a 0010 B1")]
+    [DataRow("0000 00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f0010 10")]
+    [DataRow("0000 00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10")]
+    public void HexAddressRejectsMalformedRows(String input) {
+        Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(input, EncodingType.HexAddress));
+    }
+
+    [TestMethod]
+    public void HexAddressAcceptsSixteenOctetsAndMixedSeparators() {
+        const String input = "00000000\t00 01 02 03 04 05 06 07  08 09 0a 0b 0c 0d 0e 0f\r\n00000010\t10 :-\t 11";
+        Byte[] expected = Convert.FromHexString("000102030405060708090A0B0C0D0E0F1011");
+        Assert.AreSequenceEqual(expected, AsnFormatter.StringToBinary(input, EncodingType.HexAddress));
+        Assert.AreEqual(EncodingType.HexAddress, AsnFormatter.TestInputString(input));
+    }
+
+    [TestMethod]
     [DataRow("0aB1")]
     [DataRow("\t 0aB1\r\n")]
     [DataRow("\u20030aB1\u00a0")]
