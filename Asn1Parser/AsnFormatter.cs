@@ -40,15 +40,15 @@ public static class AsnFormatter {
             return String.Empty;
         }
         if (encoding == EncodingType.Base64 || PemHeader.ContainsEncoding(encoding)) {
-            return BinaryToStringFormatter.ToBase64(rawData, encoding, format);
+            return BinaryToBase64Formatter.ToBase64(rawData, encoding, format);
         }
 
         return encoding switch {
-            EncodingType.Hex             => BinaryToStringFormatter.ToHex(rawData, format, forceUpperCase),
-            EncodingType.HexAddress      => BinaryToStringFormatter.ToHexAddress(rawData, format, forceUpperCase),
-            EncodingType.HexAscii        => BinaryToStringFormatter.ToHexAscii(rawData, format, forceUpperCase),
-            EncodingType.HexAsciiAddress => BinaryToStringFormatter.ToHexAddressAndAscii(rawData, format, forceUpperCase),
-            EncodingType.HexRaw          => BinaryToStringFormatter.ToHexRaw(rawData, format, forceUpperCase),
+            EncodingType.Hex             => BinaryToHexFormatter.ToHex(rawData, format, forceUpperCase),
+            EncodingType.HexAddress      => BinaryToHexFormatter.ToHexAddress(rawData, format, forceUpperCase),
+            EncodingType.HexAscii        => BinaryToHexFormatter.ToHexAscii(rawData, format, forceUpperCase),
+            EncodingType.HexAsciiAddress => BinaryToHexFormatter.ToHexAddressAndAscii(rawData, format, forceUpperCase),
+            EncodingType.HexRaw          => BinaryToHexFormatter.ToHexRaw(rawData, format, forceUpperCase),
             _                            => throw new ArgumentException("Specified encoding is invalid.")
         };
     }
