@@ -59,14 +59,15 @@ static class HexToBinaryFormatter {
     /* Rules:
      * 1) Trim leading and trailing whitespace from the entire input.
      * 2) hex octet must be paired with hex chars, e.g. 0f, 08, not 8, f.
-     * 3) adjacent octets must be separated by one or more delimiter chars.
-     * 4) at least two octets and an internal delimiter are required.
-     * 5) delimiter runs are also allowed before the first and after the last octet.
+     * 3) Each group contains one or more complete octets without delimiters.
+     * 4) At least two groups separated by one or more delimiters are required.
+     * 5) Delimiter runs are also allowed before the first and after the last group.
      */
     static Boolean scanHex(ReadOnlySpan<Char> input, Span<Byte> destination, out Int32 byteCount) {
         byteCount = 0;
         Int32 count = 0;
         Int32 offset = 0;
+        Boolean hasInternalDelimiter = false;
         while (offset < input.Length && testDelimiter(input[offset])) {
             offset++;
         }
@@ -81,15 +82,14 @@ static class HexToBinaryFormatter {
             count++;
             offset += 2;
 
-            if (offset < input.Length && !testDelimiter(input[offset])) {
-                return false;
-            }
+            Int32 delimiterStart = offset;
             while (offset < input.Length && testDelimiter(input[offset])) {
                 offset++;
             }
+            hasInternalDelimiter |= offset > delimiterStart && offset < input.Length;
         }
 
-        if (count < 2) {
+        if (!hasInternalDelimiter) {
             return false;
         }
         byteCount = count;

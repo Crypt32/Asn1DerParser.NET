@@ -165,13 +165,36 @@ public class HexStringToBinaryTests {
     [DataRow(":0a-")]
     [DataRow(":-")]
     [DataRow("0aB1")]
-    [DataRow("0aB1 02")]
-    [DataRow("0a B102")]
+    [DataRow(":0aB1-")]
+    [DataRow("012 34567")]
+    [DataRow("0a B102f")]
+    [DataRow("0a B10 2")]
     [DataRow("0 aB")]
     [DataRow("0a B")]
     [DataRow("0a,B1")]
-    public void HexRequiresDelimitedCompleteOctets(String input) {
+    public void HexRequiresDelimitedGroupsOfCompleteOctets(String input) {
         Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(input, EncodingType.Hex));
+    }
+
+    [TestMethod]
+    [DataRow("0a B10203")]
+    [DataRow("0aB1 0203")]
+    [DataRow(":0a--B102:\t03")]
+    [DataRow("0a\nB102 03")]
+    public void HexAllowsJoinedOctetsInAnyGroup(String input) {
+        Assert.AreSequenceEqual(new Byte[] { 0x0a, 0xb1, 0x02, 0x03 }, AsnFormatter.StringToBinary(input, EncodingType.Hex));
+    }
+
+    [TestMethod]
+    public void DetectsHexWithJoinedOctetsInEachGroup() {
+        Assert.AreEqual(EncodingType.Hex, AsnFormatter.TestInputString("0123-4567-abcd"));
+    }
+
+    [TestMethod]
+    [DataRow(EncodingType.Hex)]
+    [DataRow(EncodingType.HexAny)]
+    public void DecodesGroupedHexWithoutDiscardingTheFirstGroup(EncodingType encoding) {
+        Assert.AreSequenceEqual(Convert.FromHexString("01234567ABCD"), AsnFormatter.StringToBinary("0123 4567 abcd", encoding));
     }
 
     [TestMethod]
