@@ -84,6 +84,26 @@ public class HexStringToBinaryTests {
     }
 
     [TestMethod]
+    [DataRow("fff0: 41 42   AB\r\n \t0x10000:\t20    ")]
+    [DataRow("fff0\t41 42\tAB\r0x10000\t20\t ")]
+    [DataRow("fff0 41 42 ::\n0x10000 20    ")]
+    public void HexAsciiAddressUsesBothColumnBoundaries(String input) {
+        Assert.AreSequenceEqual(new Byte[] { 0x41, 0x42, 0x20 }, AsnFormatter.StringToBinary(input, EncodingType.HexAsciiAddress));
+    }
+
+    [TestMethod]
+    [DataRow("41    A")]
+    [DataRow("000 41    A")]
+    [DataRow("000000000 41    A")]
+    [DataRow("0000:\n41    A")]
+    [DataRow("0000 41    A\r\n42    B")]
+    [DataRow("0000 41    A\r\n0010 42")]
+    [DataRow("0000\t41\tAB")]
+    public void HexAsciiAddressRequiresAnAddressAndAsciiOnEveryRow(String input) {
+        Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(input, EncodingType.HexAsciiAddress));
+    }
+
+    [TestMethod]
     [DataRow("fff0 0a", "10000\tB1", "\r")]
     [DataRow("001000 0a", "0010010\tB1", "\n")]
     [DataRow("00000000 0a", "00000010\tB1", "\r\n")]
