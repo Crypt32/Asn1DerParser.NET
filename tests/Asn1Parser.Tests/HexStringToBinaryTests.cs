@@ -13,10 +13,37 @@ public class HexStringToBinaryTests {
     [DataRow(":01-02 03", EncodingType.Hex)]
     [DataRow("0102030405", EncodingType.HexRaw)]
     [DataRow("\t0102030405\r\n", EncodingType.HexRaw)]
-    [DataRow(":01 02 03 XYZ", EncodingType.HexAscii)]
+    [DataRow("\u200301 02 03 XYZ", EncodingType.HexAscii)]
     [DataRow("01020304", EncodingType.Base64)]
     public void DetectsHexInputFormat(String input, EncodingType expected) {
         Assert.AreEqual(expected, AsnFormatter.TestInputString(input));
+    }
+
+    [TestMethod]
+    [DataRow("41 42   AB", "4142")]
+    [DataRow("41 42\tAB", "4142")]
+    [DataRow("41  42 ::", "4142")]
+    [DataRow("41 42--", "4142")]
+    [DataRow("41 20   A ", "4120")]
+    [DataRow("20    ", "20")]
+    [DataRow("20\t ", "20")]
+    [DataRow("41 X\r42\tB\n20    \r\n", "414220")]
+    public void HexAsciiUsesColumnBoundaryAndPreservesAsciiSpaces(String input, String expected) {
+        Assert.AreSequenceEqual(Convert.FromHexString(expected), AsnFormatter.StringToBinary(input, EncodingType.HexAscii));
+    }
+
+    [TestMethod]
+    [DataRow("01\t02")]
+    [DataRow("41 42   A")]
+    [DataRow("41 42   AB ")]
+    [DataRow("20   ")]
+    [DataRow("20\t  ")]
+    [DataRow("41 42")]
+    [DataRow("4142   AB")]
+    [DataRow("41:42   AB")]
+    [DataRow("00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10   .................")]
+    public void HexAsciiRejectsInvalidColumnBoundariesOrLengths(String input) {
+        Assert.ThrowsExactly<InvalidDataException>(() => AsnFormatter.StringToBinary(input, EncodingType.HexAscii));
     }
 
     [TestMethod]

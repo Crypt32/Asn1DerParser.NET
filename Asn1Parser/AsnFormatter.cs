@@ -122,7 +122,7 @@ public static class AsnFormatter {
                 EncodingType.Hex             => HexToBinaryFormatter.FromHex(input.AsSpan()),
                 EncodingType.HexRaw          => HexToBinaryFormatter.FromHexRaw(input.AsSpan()),
                 EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input.AsSpan()),
-                EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input),
+                EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input.AsSpan()),
                 EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input),
                 EncodingType.HexAny          => HexToBinaryFormatter.FromHexAny(input),
                 _                 => throw new ArgumentException("Invalid encoding type is specified.")
@@ -167,9 +167,8 @@ public static class AsnFormatter {
         if (HexToBinaryFormatter.TryProbeHexRaw(input.AsSpan(), out _, out _)) {
             return EncodingType.HexRaw;
         }
-        rawBytes = HexToBinaryFormatter.FromHexAscii(input);
 
-        return rawBytes is not null ? EncodingType.HexAscii : EncodingType.Binary;
+        return HexToBinaryFormatter.TryProbeHexAscii(input.AsSpan(), out _) ? EncodingType.HexAscii : EncodingType.Binary;
     }
 
     /// <summary>
