@@ -113,6 +113,15 @@ public class BinaryToHexStringTests {
     }
 
     [TestMethod]
+    [DataRow(EncodingType.HexAscii, "")]
+    [DataRow(EncodingType.HexAsciiAddress, "0000    ")]
+    public void FormatsSingleByteAscii(EncodingType encoding, String prefix) {
+        String padding = new String(' ', 49);
+        Assert.AreEqual(prefix + "41" + padding + "A\r\n", AsnFormatter.BinaryToString([0x41], encoding));
+        Assert.AreEqual(prefix + "ab" + padding + ".\r\n", AsnFormatter.BinaryToString([0xab], encoding));
+    }
+
+    [TestMethod]
     [DataRow(EncodingType.HexAddress, false, "00a0    00")]
     [DataRow(EncodingType.HexAddress, true, "00A0    00")]
     [DataRow(EncodingType.HexAsciiAddress, false, "00a0    00")]
