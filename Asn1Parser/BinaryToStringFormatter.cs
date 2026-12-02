@@ -137,42 +137,40 @@ static class BinaryToStringFormatter {
         return sb.Append(eof).ToString();
     }
     public static String ToHexAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
-        var sb = new StringBuilder();
-        var ascii = new StringBuilder(16);
-        for (Int32 index = 0; index < rawData.Length; index++) {
-            sb.AppendHexOctet(rawData[index], forceUpperCase);
-            Char c = rawData[index] < 32 || rawData[index] > 126
-                ? '.'
-                : (Char)rawData[index];
-            ascii.Append(c);
+        const Int32 bytesPerRow = 16;
+        const Int32 halfRowWidth = bytesPerRow / 2;
+        const Int32 asciiColumn = 51;
 
-            Boolean isLast = index + 1 == rawData.Length;
+        String eof = format.GetEndOfLine();
+        String eol = format == EncodingFormat.NOCR ? "\n" : "\r\n";
+        Int32 rowCount = rawData.IsEmpty ? 0 : (rawData.Length - 1) / bytesPerRow + 1;
+        Int32 length = checked(rawData.Length + rowCount * asciiColumn + Math.Max(0, rowCount - 1) * eol.Length + eof.Length);
+        var sb = new StringBuilder(length);
 
-            if (index == 0) {
-                sb.Append(' ');
-                continue;
-            }
-            if ((index + 1) % 16 == 0) {
-                sb.Append("   ");
-                sb.Append(ascii);
-                ascii.Clear();
-                if (!isLast) {
-                    // if current octet is the last octet in a row, append EOL format
-                    sb.Append(format == EncodingFormat.NOCR ? '\n' : "\r\n");
+        while (!rawData.IsEmpty) {
+            Int32 rowStart = sb.Length;
+            ReadOnlySpan<Byte> row = rawData.Slice(0, Math.Min(bytesPerRow, rawData.Length));
+            for (Int32 index = 0; index < row.Length; index++) {
+                if (index > 0) {
+                    // inserts 1 space before each octet and adds extra space after the 8th octet, except for the first octet in a row
+                    sb.Append(' ', index == halfRowWidth ? 2 : 1);
                 }
-            } else if ((index + 1) % 8 == 0) {
-                sb.Append("  ");
-            } else {
-                sb.Append(' ');
+                sb.AppendHexOctet(row[index], forceUpperCase);
             }
-            // handle last byte to complete partial ASCII panel.
-            if (isLast && ascii.Length > 0) {
-                sb.Append(getAsciiPadding(index + 1));
-                sb.Append(ascii);
+
+            // append padding between last octet and where ascii pane begins. ASCII pane offset is fixed in this encoding
+            sb.Append(' ', asciiColumn - (sb.Length - rowStart));
+            foreach (Byte value in row) {
+                sb.Append(value is >= 32 and <= 126 ? (Char)value : '.');
+            }
+
+            rawData = rawData.Slice(row.Length);
+            if (!rawData.IsEmpty) {
+                sb.Append(eol);
             }
         }
 
-        return sb.Append(format.GetEndOfLine()).ToString();
+        return sb.Append(eof).ToString();
     }
     public static String ToHexAddressAndAscii(ReadOnlySpan<Byte> rawData, EncodingFormat format, Boolean forceUpperCase) {
         var sb = new StringBuilder();
@@ -197,10 +195,6 @@ static class BinaryToStringFormatter {
 
             Boolean isLast = index + 1 == rawData.Length;
 
-            if (index == 0) {
-                sb.Append(' ');
-                continue;
-            }
             if ((index + 1) % 16 == 0) {
                 sb.Append("   ");
                 sb.Append(ascii);
