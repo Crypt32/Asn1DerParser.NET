@@ -7,7 +7,7 @@ namespace SysadminsLV.Asn1Parser.Utils;
 static class OidUtils {
     public static IEnumerable<Byte> EncodeOidArc(BigInteger arcValue) {
         if (arcValue.Sign < 0) {
-            throw new InvalidDataException("Object identifier arcs must be non-negative.");
+            throw new ArgumentOutOfRangeException(nameof(arcValue), "Object identifier arcs must be non-negative.");
         }
 
         // The least significant group goes last and has no continuation bit.

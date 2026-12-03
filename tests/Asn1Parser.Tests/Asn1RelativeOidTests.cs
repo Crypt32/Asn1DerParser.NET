@@ -34,7 +34,7 @@ public class Asn1RelativeOidTests {
     }
     [TestMethod, Description("Tests junk oid, should throw")]
     public void TestRelativeOidJunk() {
-        Assert.ThrowsExactly<FormatException>(() => testOidBiDirectional("junk", String.Empty));
+        Assert.ThrowsExactly<ArgumentException>(() => testOidBiDirectional("junk", String.Empty));
     }
 
     [TestMethod]
@@ -56,7 +56,7 @@ public class Asn1RelativeOidTests {
 
     [TestMethod]
     public void TestNegativeArc() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1RelativeOid("-1"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1RelativeOid("-1"));
     }
 
     static void testOidBiDirectional(String oidString, String expectedB64) {

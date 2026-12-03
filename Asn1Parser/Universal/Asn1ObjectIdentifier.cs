@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
@@ -38,9 +37,8 @@ public sealed class Asn1ObjectIdentifier : Asn1Universal {
     /// that represents object identifier value.
     /// </summary>
     /// <param name="oid">String represents object identifier value.</param>
-    /// <exception cref="InvalidDataException">The string is not valid object identifier.</exception>
-    /// <exception cref="OverflowException">The string is too large.</exception>
-    /// <remarks>Maximum object identifier string is 8kb.</remarks>
+    /// <exception cref="ArgumentException">The string is not a valid object identifier.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The OID value exceeds 8096 characters.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="oid"/> is null.</exception>
     public Asn1ObjectIdentifier(String oid) : this(new Oid(oid ?? throw new ArgumentNullException(nameof(oid)))) { }
     /// <summary>
@@ -48,8 +46,8 @@ public sealed class Asn1ObjectIdentifier : Asn1Universal {
     /// </summary>
     /// <param name="oid">Object identifier (OID).</param>
     /// <exception cref="ArgumentNullException"><strong>oid</strong> parameter is null.</exception>
-    /// <exception cref="InvalidDataException">The string is not valid object identifier.</exception>
-    /// <exception cref="OverflowException">The string is too large.</exception>
+    /// <exception cref="ArgumentException">The OID value is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The OID value exceeds 8096 characters.</exception>
     public Asn1ObjectIdentifier(Oid oid) : base(TYPE) {
         if (oid is null) {
             throw new ArgumentNullException(nameof(oid));
@@ -69,10 +67,10 @@ public sealed class Asn1ObjectIdentifier : Asn1Universal {
             return;
         }
         if (oid.Value.Length > 8096) {
-            throw new OverflowException("Oid string is longer than 8kb");
+            throw new ArgumentOutOfRangeException(nameof(oid), "The OID value exceeds 8096 characters.");
         }
         if (!validateOidString(oid.Value, out List<BigInteger> tokens)) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+            throw new ArgumentException(String.Format(InvalidType, TYPE.ToString()), nameof(oid));
         }
         Value = oid;
         Initialize(Asn1Utils.EncodeAsReader(encode(tokens), TYPE));
@@ -130,35 +128,15 @@ public sealed class Asn1ObjectIdentifier : Asn1Universal {
     }
     static Boolean validateOidString(String oid, out List<BigInteger> tokens) {
         String[] strTokens = oid.Split('.');
-        if (strTokens.Length < 2) {
-            tokens = [];
-            return false;
-        }
         tokens = [];
         for (Int32 index = 0; index < strTokens.Length; index++) {
-            try {
-                var value = BigInteger.Parse(strTokens[index]);
-                if (value.Sign < 0) {
-                    return false;
-                }
-                if (index == 0) {
-                    // check if root arc is 0, 1, or 2
-                    if (value > 2) {
-                        return false;
-                    }
-                    var secondArc = BigInteger.Parse(strTokens[1]);
-                    // check if 2nd arc under ITU-T and ISO is <=39
-                    if ((Byte)value is ITU_T_ROOT or ISO_ROOT && secondArc > 39) {
-                        return false;
-                    }
-                }
-                tokens.Add(value);
-            } catch {
-                tokens = [];
+            if (!BigInteger.TryParse(strTokens[index], out BigInteger value) || value.Sign < 0) {
                 return false;
             }
+            tokens.Add(value);
         }
-        return true;
+        return tokens.Count >= 2 && tokens[0] <= 2
+            && ((Byte)tokens[0] is not (ITU_T_ROOT or ISO_ROOT) || tokens[1] <= 39);
     }
 
     /// <inheritdoc/>
