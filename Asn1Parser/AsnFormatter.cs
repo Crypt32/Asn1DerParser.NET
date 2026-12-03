@@ -105,7 +105,16 @@ public static class AsnFormatter {
     /// </para>
     /// </remarks>
     public static Byte[] StringToBinary(String? input, EncodingType encoding = EncodingType.Base64) {
-        if (String.IsNullOrWhiteSpace(input)) {
+        return stringToBinary(input.AsSpan(), encoding, input);
+    }
+
+    /// <inheritdoc cref="StringToBinary(String, EncodingType)"/>
+    public static Byte[] StringToBinary(ReadOnlySpan<Char> input, EncodingType encoding = EncodingType.Base64) {
+        return stringToBinary(input, encoding, null);
+    }
+
+    static Byte[] stringToBinary(ReadOnlySpan<Char> input, EncodingType encoding, String? originalInput) {
+        if (input.TrimStart().IsEmpty) {
             return [];
         }
 
@@ -116,23 +125,23 @@ public static class AsnFormatter {
         } else {
             rawData = encoding switch {
                 EncodingType.Binary    => fromBinary(input),
-                EncodingType.Base64    => Base64ToBinaryFormatter.FromBase64(input),
-                EncodingType.Base64Any => Base64ToBinaryFormatter.FromBase64Any(input),
-                EncodingType.StringAny => fromStringAny(input),
-                EncodingType.Hex             => HexToBinaryFormatter.FromHex(input.AsSpan()),
-                EncodingType.HexRaw          => HexToBinaryFormatter.FromHexRaw(input.AsSpan()),
-                EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input.AsSpan()),
-                EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input.AsSpan()),
-                EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input.AsSpan()),
+                EncodingType.Base64    => Base64ToBinaryFormatter.FromBase64(input, originalInput),
+                EncodingType.Base64Any => Base64ToBinaryFormatter.FromBase64Any(input, originalInput),
+                EncodingType.StringAny => fromStringAny(input, originalInput),
+                EncodingType.Hex             => HexToBinaryFormatter.FromHex(input),
+                EncodingType.HexRaw          => HexToBinaryFormatter.FromHexRaw(input),
+                EncodingType.HexAddress      => HexToBinaryFormatter.FromHexAddr(input),
+                EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input),
+                EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input),
                 EncodingType.HexAny          => HexToBinaryFormatter.FromHexAny(input),
                 _                 => throw new ArgumentException("Invalid encoding type is specified.")
             };
         }
 
-        
         if (rawData is null) {
             throw new InvalidDataException("The data is invalid.");
         }
+
         return rawData;
     }
     /// <summary>
@@ -298,7 +307,7 @@ public static class AsnFormatter {
     /// </summary>
     /// <param name="input">String to convert.</param>
     /// <returns>Decoded byte array. This method returns <c>null</c> if input string contains non-8bit characters.</returns>
-    static Byte[]? fromBinary(String input) {
+    static Byte[]? fromBinary(ReadOnlySpan<Char> input) {
         Byte[] rawBytes = new Byte[input.Length];
         for (Int32 i = 0; i < input.Length; i++) {
             try {
@@ -308,10 +317,11 @@ public static class AsnFormatter {
         return rawBytes;
     }
 
-    static Byte[]? fromStringAny(String input) {
-        if (input.Contains("-----BEGIN ")) {
+    static Byte[]? fromStringAny(ReadOnlySpan<Char> input, String? originalInput) {
+        if (input.Contains("-----BEGIN ", StringComparison.Ordinal)) {
             return Base64ToBinaryFormatter.FromBase64Header(input, String.Empty, true);
         }
-        return Base64ToBinaryFormatter.FromBase64(input) ?? fromBinary(input);
+
+        return Base64ToBinaryFormatter.FromBase64(input, originalInput) ?? fromBinary(input);
     }
 }

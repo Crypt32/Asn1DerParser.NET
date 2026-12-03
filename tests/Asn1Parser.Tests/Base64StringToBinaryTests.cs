@@ -47,6 +47,31 @@ public class Base64StringToBinaryTests {
         Byte[] actual = AsnFormatter.StringToBinary(_base64);
         validateBinary(actual);
     }
+
+    [TestMethod]
+    [DataRow(" Zg==\r\n", EncodingType.Base64)]
+    [DataRow(" Zg==\r\n", EncodingType.Base64Any)]
+    [DataRow(" Zg==\r\n", EncodingType.StringAny)]
+    [DataRow("prefix\r\n-----BEGIN CERTIFICATE-----\r\nZg==\r\n-----END CERTIFICATE-----", EncodingType.PemCert)]
+    [DataRow("prefix\r\n-----BEGIN CUSTOM-----\r\nZg==\r\n-----END CUSTOM-----", EncodingType.Base64Any)]
+    public void BothInputOverloadsDecodeBase64AndPem(String input, EncodingType encoding) {
+        String text = "outside" + input;
+        ReadOnlySpan<Char> slice = text.AsSpan("outside".Length);
+        Byte[] expected = [(Byte)'f'];
+        Assert.AreSequenceEqual(expected, AsnFormatter.StringToBinary(input, encoding));
+        Assert.AreSequenceEqual(expected, AsnFormatter.StringToBinary(slice, encoding));
+    }
+
+    [TestMethod]
+    [DataRow(EncodingType.Binary)]
+    [DataRow(EncodingType.Base64)]
+    [DataRow(EncodingType.PemCert)]
+    [DataRow(EncodingType.HexRaw)]
+    public void BothInputOverloadsTreatWhitespaceAsEmpty(EncodingType encoding) {
+        const String whitespace = " \t\r\n\u2003";
+        Assert.IsEmpty(AsnFormatter.StringToBinary(whitespace, encoding));
+        Assert.IsEmpty(AsnFormatter.StringToBinary(whitespace.AsSpan(), encoding));
+    }
     [TestMethod]
     public void TestBase64HeaderToBinaryStrictValid() {
         foreach (EncodingType encoding in _b64Encodings) {
