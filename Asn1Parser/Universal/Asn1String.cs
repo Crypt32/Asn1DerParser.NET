@@ -83,11 +83,11 @@ public abstract class Asn1String : Asn1Universal {
     /// </remarks>
     /// <param name="rawData">Encoded ASN.1 string.</param>
     /// <param name="allowedStringTypes">An optional collection of allowed string allowedStringTypes.</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <strong>rawData</strong> parameter is null.
+    /// <exception cref="InvalidDataException">
+    ///     <paramref name="rawData"/> is too short to contain a tag and length.
     /// </exception>
     /// <exception cref="ArgumentException">
-    ///     <strong>rawData</strong> parameter is either too small or is not allowed by restriction.
+    ///     The input tag is not included in <paramref name="allowedStringTypes"/>.
     /// </exception>
     /// <returns>ASN.1 string type instance.</returns>
     /// <exception cref="Asn1InvalidTagException">
@@ -95,7 +95,7 @@ public abstract class Asn1String : Asn1Universal {
     /// </exception>
     public static Asn1String DecodeAnyString(ReadOnlyMemory<Byte> rawData, IEnumerable<Asn1Type>? allowedStringTypes = null) {
         if (rawData.Length < 2) {
-            throw new ArgumentException("Raw data must have at least tag (1 byte) and length components (1 byte) in TLV structure.");
+            throw new InvalidDataException("ASN.1 data is too short to contain a tag and length.");
         }
 
         IEnumerable<Asn1Type>? asn1Types = allowedStringTypes?.ToList();
