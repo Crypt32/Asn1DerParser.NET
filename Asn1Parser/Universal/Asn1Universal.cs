@@ -27,7 +27,7 @@ public abstract class Asn1Universal {
             throw new ArgumentNullException(nameof(asn));
         }
         if (type.HasValue && asn.Tag != (Byte)type.Value) {
-            throw new Asn1InvalidTagException(asn.Offset, String.Format(InvalidType, type.ToString()));
+            throw new Asn1InvalidTagException(asn.GetAbsoluteOffset(), String.Format(InvalidType, type.ToString()));
         }
         Initialize(asn);
     }

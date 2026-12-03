@@ -34,7 +34,7 @@ public sealed class Asn1InvalidTagException : Exception {
     }
 
     /// <summary>
-    /// Gets the zero-based offset of the first byte of the invalid ASN.1 tag.
+    /// Gets the zero-based offset of the first byte of the invalid ASN.1 tag in the original input.
     /// </summary>
     public Int32 Offset { get; }
     /// <summary>

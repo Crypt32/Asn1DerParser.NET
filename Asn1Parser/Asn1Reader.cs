@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -24,8 +24,11 @@ public class Asn1Reader {
         (Byte)Asn1Type.SET,
         (Byte)Asn1Type.SET | (Byte)Asn1Class.CONSTRUCTED
     ];
-    ReadOnlyMemory<Byte> _rawData;
+    
+    readonly Int32 _baseOffset;
     readonly Dictionary<Int64, AsnInternalMap> _offsetMap = [];
+
+    ReadOnlyMemory<Byte> _rawData;
     AsnInternalMap currentPosition;
     Int32 childCount;
     
@@ -38,7 +41,7 @@ public class Asn1Reader {
     ///		This constructor creates a copy of a current position of an existing <strong>ASN1</strong> object.
     /// </remarks>
     [Obsolete("Consider using 'GetReader()' method on existing instance.", true)]
-    public Asn1Reader(Asn1Reader asn) : this(asn.GetTagRawDataAsMemory(), skipCopy: true) { }
+    public Asn1Reader(Asn1Reader asn) : this(asn.GetTagRawDataAsMemory(), skipCopy: true, baseOffset: asn.GetAbsoluteOffset()) { }
     /// <summary>
     /// Initializes a new instance of the <strong>ASN1</strong> class by using an ASN.1 encoded byte array.
     /// </summary>
@@ -51,10 +54,11 @@ public class Asn1Reader {
     /// </remarks>
     public Asn1Reader(ReadOnlyMemory<Byte> rawData) : this(rawData, skipCopy: false) { }
 
-    Asn1Reader(ReadOnlyMemory<Byte> rawData, Boolean skipCopy) {
+    Asn1Reader(ReadOnlyMemory<Byte> rawData, Boolean skipCopy, Int32 baseOffset = 0) {
         if (rawData.Length < 2) {
             throw new Win32Exception(ErrorCode.InvalidDataException);
         }
+        _baseOffset = baseOffset;
         currentPosition = new AsnInternalMap(0, 0);
         _offsetMap.Add(0, currentPosition);
         _rawData = skipCopy ? rawData : rawData.ToArray();
@@ -67,7 +71,7 @@ public class Asn1Reader {
     }
 
     /// <summary>
-    /// Gets current position in the byte array stored in current data source.
+    /// Gets the current tag's offset relative to this reader's buffer.
     /// </summary>
     public Int32 Offset { get; private set; }
     /// <summary>
@@ -126,7 +130,7 @@ public class Asn1Reader {
         TagName = GetTagName(Tag);
         // 0 Tag is reserved for BER and is not available in DER
         if (Tag == 0) {
-            throw new Asn1InvalidTagException(Offset);
+            throw new Asn1InvalidTagException(GetAbsoluteOffset());
         }
         // the idea is that SET/SEQUENCE and any explicitly constructed types are constructed by default.
         // Though, we need to limit them for Application and higher classes which are not guaranteed to be
@@ -309,7 +313,7 @@ public class Asn1Reader {
                 return;
             }
         }
-        throw new Asn1InvalidTagException(Offset);
+        throw new Asn1InvalidTagException(GetAbsoluteOffset());
     }
 
     /// <summary>
@@ -581,11 +585,17 @@ public class Asn1Reader {
         };
     }
     /// <summary>
-    /// Returns a reader with an independent cursor over a slice of the current tag's buffer.
+    /// Returns a reader with an independent cursor over the current tag, preserving its position in the original input.
     /// </summary>
     /// <returns>A new instance of <see cref="Asn1Reader"/>.</returns>
     public Asn1Reader GetReader() {
-        return new Asn1Reader(GetTagRawDataAsMemory(), skipCopy: true);
+        return new Asn1Reader(GetTagRawDataAsMemory(), skipCopy: true, baseOffset: GetAbsoluteOffset());
+    }
+    /// <summary>
+    /// Returns the zero-based offset of the current tag in the input supplied to the original reader.
+    /// </summary>
+    public Int32 GetAbsoluteOffset() {
+        return _baseOffset + Offset;
     }
     /// <summary>
     /// Recursively processes ASN tree and builds internal offset map.
