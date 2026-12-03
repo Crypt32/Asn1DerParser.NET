@@ -38,7 +38,7 @@ public class Asn1VideotexStringTests {
     [DataRow("\0")]
     [DataRow("\n")]
     public void EncodeRejectsUnsupportedCharacters(String value) {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1VideotexString(value));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1VideotexString(value));
     }
 
     [TestMethod]

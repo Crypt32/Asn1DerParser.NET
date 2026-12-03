@@ -43,7 +43,7 @@ public sealed class Asn1VisibleString : Asn1String {
     /// </summary>
     /// <param name="inputString">The string to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
-    /// <exception cref="InvalidDataException">
+    /// <exception cref="ArgumentException">
     /// <strong>inputString</strong> contains invalid VisibleString characters
     /// </exception>
     public Asn1VisibleString(String inputString) : base(TYPE) {
@@ -51,7 +51,7 @@ public sealed class Asn1VisibleString : Asn1String {
             throw new ArgumentNullException(nameof(inputString));
         }
         if (inputString.Any(c => !isVisibleCharacter(c))) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE));
+            throw new ArgumentException(String.Format(InvalidType, TYPE), nameof(inputString));
         }
         Value = inputString;
         Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));

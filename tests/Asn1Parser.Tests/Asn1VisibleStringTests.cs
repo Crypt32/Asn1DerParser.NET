@@ -48,7 +48,7 @@ public class Asn1VisibleStringTests {
     [DataRow("A\uFF21")]
     [DataRow("A\U0001F600")]
     public void EncodeRejectsNonAsciiCharacters(String value) {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1VisibleString(value));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1VisibleString(value));
     }
 
     [TestMethod]
@@ -61,7 +61,7 @@ public class Asn1VisibleStringTests {
             String value = "A" + (Char)octet;
             Byte[] raw = [0x1A, 0x02, 0x41, (Byte)octet];
             String message = $"Unexpectedly accepted value 0x{octet:X2}.";
-            Assert.ThrowsExactly<InvalidDataException>(() => new Asn1VisibleString(value), message);
+            Assert.ThrowsExactly<ArgumentException>(() => new Asn1VisibleString(value), message);
             Assert.ThrowsExactly<InvalidDataException>(() => new Asn1VisibleString(raw), message);
             Assert.ThrowsExactly<InvalidDataException>(() => new Asn1VisibleString(new Asn1Reader(raw)), message);
             Assert.ThrowsExactly<InvalidDataException>(() => Asn1String.DecodeAnyString(raw), message);

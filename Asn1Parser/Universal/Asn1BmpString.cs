@@ -36,7 +36,7 @@ public sealed class Asn1BMPString : Asn1String {
     /// </summary>
     /// <param name="inputString">The Unicode string to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
-    /// <exception cref="InvalidDataException">
+    /// <exception cref="ArgumentException">
     /// <paramref name="inputString"/> contains a surrogate, U+FFFE, or U+FFFF.
     /// </exception>
     public Asn1BMPString(String inputString) : base(TYPE) {
@@ -45,7 +45,7 @@ public sealed class Asn1BMPString : Asn1String {
         }
         foreach (Char codeUnit in inputString) {
             if (!isValidCodeUnit(codeUnit)) {
-                throw new InvalidDataException(String.Format(InvalidType, TYPE));
+                throw new ArgumentException(String.Format(InvalidType, TYPE), nameof(inputString));
             }
         }
 

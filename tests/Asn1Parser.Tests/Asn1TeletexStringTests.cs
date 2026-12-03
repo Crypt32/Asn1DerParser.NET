@@ -39,7 +39,7 @@ public class Asn1TeletexStringTests {
 
     [TestMethod]
     public void CompatibilityEncodingRejectsUnpairedSurrogate() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1TeletexString("\uD800"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1TeletexString("\uD800"));
     }
 
     [TestMethod]
@@ -60,7 +60,7 @@ public class Asn1TeletexStringTests {
 
     [TestMethod]
     public void StrictFactoriesRejectUnsupportedData() {
-        Assert.ThrowsExactly<InvalidDataException>(() => Asn1TeletexString.EncodeStrict("$"));
+        Assert.ThrowsExactly<ArgumentException>(() => Asn1TeletexString.EncodeStrict("$"));
         Assert.ThrowsExactly<InvalidDataException>(() => Asn1TeletexString.DecodeStrict(Convert.FromHexString("14015C")));
         Assert.ThrowsExactly<InvalidDataException>(() => Asn1TeletexString.DecodeStrict(Convert.FromHexString("14031B2875")));
         Assert.ThrowsExactly<Asn1InvalidTagException>(() => Asn1TeletexString.DecodeStrict(Convert.FromHexString("150124")));

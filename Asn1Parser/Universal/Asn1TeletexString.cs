@@ -43,7 +43,7 @@ public sealed class Asn1TeletexString : Asn1String {
     /// </summary>
     /// <param name="inputString">The string to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
-    /// <exception cref="InvalidDataException">
+    /// <exception cref="ArgumentException">
     /// <paramref name="inputString"/> contains an unpaired UTF-16 surrogate.
     /// </exception>
     public Asn1TeletexString(String inputString) : this(inputString, encodeUtf8(inputString)) { }
@@ -59,7 +59,7 @@ public sealed class Asn1TeletexString : Asn1String {
     /// <param name="inputString">The string to encode.</param>
     /// <returns>The encoded TeletexString.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
-    /// <exception cref="InvalidDataException">The string contains a character outside the supported repertoire.</exception>
+    /// <exception cref="ArgumentException">The string contains a character outside the supported repertoire.</exception>
     public static Asn1TeletexString EncodeStrict(String inputString) {
         if (inputString is null) {
             throw new ArgumentNullException(nameof(inputString));
@@ -101,7 +101,7 @@ public sealed class Asn1TeletexString : Asn1String {
         try {
             return _utf8.GetBytes(inputString);
         } catch (EncoderFallbackException e) {
-            throw new InvalidDataException(_invalidValueMessage, e);
+            throw new ArgumentException(_invalidValueMessage, nameof(inputString), e);
         }
     }
 }

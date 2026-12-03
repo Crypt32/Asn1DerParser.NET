@@ -23,7 +23,7 @@ public class Asn1BuilderTests {
     [TestMethod]
     public void AddTeletexStringStrictRejectsUnsupportedCharacters() {
         var builder = Asn1Builder.Create().AddTeletexString("\u00E9");
-        Assert.ThrowsExactly<InvalidDataException>(() => builder.AddTeletexString("\u00E9", strict: true));
+        Assert.ThrowsExactly<ArgumentException>(() => builder.AddTeletexString("\u00E9", strict: true));
         Assert.AreSequenceEqual(Convert.FromHexString("1402C3A9"), builder.GetRawData());
     }
 
