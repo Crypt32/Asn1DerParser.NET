@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
 
 namespace SysadminsLV.Asn1Parser;
 
@@ -11,38 +10,35 @@ namespace SysadminsLV.Asn1Parser;
 [ComVisible(true)]
 public sealed class Asn1InvalidTagException : Exception {
     /// <inheritdoc />
-    public Asn1InvalidTagException()
-        : base("ASN1 bad tag value met.") {
-        HResult = unchecked((Int32)0x8009310b);
-    }
-    /// <inheritdoc />
-    public Asn1InvalidTagException(String message) : base(message) {
-        HResult = unchecked((Int32)0x8009310b);
-    }
-    /// <inheritdoc />
-    public Asn1InvalidTagException(Int32 offset)
-        : base($"ASN1 bad tag value met at offset:{offset}.") {
-        HResult = unchecked((Int32)0x8009310b);
+    public Asn1InvalidTagException(Int32 offset, Exception innerException)
+        : base($"ASN1 bad tag value met at offset:{offset}.", innerException) {
+        HResult = (Int32)Asn1ErrorCode.BadTag;
         Offset = offset;
+        ErrorCode = Asn1ErrorCode.BadTag;
     }
     /// <inheritdoc />
-    public Asn1InvalidTagException(Exception innerException)
-        : base("ASN1 bad tag value met.", innerException) {
-        HResult = unchecked((Int32)0x8009310b);
+    public Asn1InvalidTagException(Int32 offset, String message, Exception innerException) : base(message, innerException) {
+        Offset = offset;
+        ErrorCode = Asn1ErrorCode.BadTag;
     }
-    /// <param name="message">The error message that explains the reason for the exception.</param>
-    /// <param name="innerException">
-    /// The exception that is the cause of the current exception. If the <strong>innerException</strong> parameter is not a null
-    /// reference, the current exception is raised in a catch block that handles the inner exception.
-    /// </param>
-    public Asn1InvalidTagException(String message, Exception innerException) : base(message, innerException) { }
-    /// <param name="info">The object that holds the serialized object data.</param>
-    /// <param name="context">The contextual information about the source or destination.</param>
-    /// <remarks>This constructor is called during deserialization to reconstitute the exception object transmitted over a stream.</remarks>
-    [Obsolete("This overload is obsolete by SYSLIB0051.", true)]
-    public Asn1InvalidTagException(SerializationInfo info, StreamingContext context) : base(info, context) { }
+
+    /// <summary>Initializes an exception for an invalid or unexpected ASN.1 tag.</summary>
+    /// <param name="offset">The zero-based position of the first byte of the invalid tag.</param>
+    /// <param name="message">The error message. If null, a default message is used.</param>
+    /// <param name="errorCode">The associated CryptoAPI ASN.1 code, or null if unavailable.</param>
+    public Asn1InvalidTagException(Int32 offset, String? message = null, Asn1ErrorCode? errorCode = Asn1ErrorCode.BadTag)
+        : base(message ?? $"ASN1 bad tag value met at offset:{offset}.") {
+        HResult = (Int32)Asn1ErrorCode.BadTag;
+        Offset = offset;
+        ErrorCode = errorCode;
+    }
+
     /// <summary>
-    /// Gets the offset at which invalid ASN tag appear.
+    /// Gets the zero-based offset of the first byte of the invalid ASN.1 tag.
     /// </summary>
-    public Int32 Offset { get; private set; }
+    public Int32 Offset { get; }
+    /// <summary>
+    /// Gets the CryptoAPI ASN.1 code associated with the error, if available.
+    /// </summary>
+    public Asn1ErrorCode? ErrorCode { get; }
 }
