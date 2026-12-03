@@ -19,6 +19,8 @@ public sealed class Asn1Enumerated : Asn1Universal {
     /// <exception cref="Asn1InvalidTagException">
     /// Current position in the <strong>ASN.1</strong> object is not valid <strong>ENUMERATED</strong> data type.
     /// </exception>
+    /// <exception cref="InvalidDataException">The encoded value is negative or its contents are invalid.</exception>
+    /// <exception cref="OverflowException">The encoded value exceeds <see cref="UInt64.MaxValue"/>.</exception>
     public Asn1Enumerated(Asn1Reader asn) : base(asn, TYPE) {
         m_decode(asn);
     }
@@ -29,6 +31,8 @@ public sealed class Asn1Enumerated : Asn1Universal {
     /// <exception cref="Asn1InvalidTagException">
     /// <strong>rawData</strong> is not valid <strong>ENUMERATED</strong> data type.
     /// </exception>
+    /// <exception cref="InvalidDataException">The encoded value is negative or its contents are invalid.</exception>
+    /// <exception cref="OverflowException">The encoded value exceeds <see cref="UInt64.MaxValue"/>.</exception>
     public Asn1Enumerated(ReadOnlyMemory<Byte> rawData) : this(new Asn1Reader(rawData)) { }
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1Enumerated</strong> class from an integer value.
@@ -49,8 +53,8 @@ public sealed class Asn1Enumerated : Asn1Universal {
     }
     void m_decode(Asn1Reader asn) {
         BigInteger value = BigIntegerExtensions.FromAsnBytes(asn.GetPayloadAsMemory().Span);
-        if (value.Sign < 0 || value > UInt64.MaxValue) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE.ToString()));
+        if (value.Sign < 0) {
+            throw new InvalidDataException("ASN.1 ENUMERATED values must be non-negative.");
         }
         Value = (UInt64)value;
     }
