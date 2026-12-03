@@ -43,8 +43,8 @@ public class Asn1UTF8StringTests {
 
     [TestMethod]
     public void EncodeRejectsUnpairedSurrogates() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1UTF8String("\uD800"));
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1UTF8String("\uDC00"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1UTF8String("\uD800"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1UTF8String("\uDC00"));
     }
 
     [TestMethod]

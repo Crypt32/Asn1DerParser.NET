@@ -39,7 +39,7 @@ public sealed class Asn1VideotexString : Asn1String {
     /// </summary>
     /// <param name="inputString">The string to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
-    /// <exception cref="InvalidDataException">
+    /// <exception cref="ArgumentException">
     /// <paramref name="inputString"/> contains characters outside the supported repertoire.
     /// </exception>
     public Asn1VideotexString(String inputString) : base(TYPE) {

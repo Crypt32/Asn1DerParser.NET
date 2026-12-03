@@ -16,13 +16,13 @@ static class IsoIr102 {
         "\0abcdefghijklmno" +
         "pqrstuvwxyz\0|\0\0\u007F";
 
-    internal static Byte[] Encode(String value, String errorMessage) {
-        Byte[] payload = new Byte[value.Length];
-        for (Int32 i = 0; i < value.Length; i++) {
-            Char character = value[i];
+    internal static Byte[] Encode(String inputString, String errorMessage) {
+        Byte[] payload = new Byte[inputString.Length];
+        for (Int32 i = 0; i < inputString.Length; i++) {
+            Char character = inputString[i];
             Int32 index = CHARACTERS.IndexOf(character);
             if (index < 0 || character == '\0') {
-                throw new InvalidDataException(errorMessage);
+                throw new ArgumentException(errorMessage, nameof(inputString));
             }
             payload[i] = (Byte)(FIRST_CODE + index);
         }

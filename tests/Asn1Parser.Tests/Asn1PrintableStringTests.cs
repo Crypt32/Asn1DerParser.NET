@@ -44,7 +44,7 @@ public class Asn1PrintableStringTests {
     [DataRow("A\uFF21")]
     [DataRow("A\U0001F600")]
     public void EncodeRejectsInvalidInput(String value) {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1PrintableString(value));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1PrintableString(value));
     }
 
     [TestMethod]
@@ -57,7 +57,7 @@ public class Asn1PrintableStringTests {
             String value = "A" + (Char)octet;
             Byte[] raw = [0x13, 0x02, 0x41, (Byte)octet];
             String message = $"Unexpectedly accepted value 0x{octet:X2}.";
-            Assert.ThrowsExactly<InvalidDataException>(() => new Asn1PrintableString(value), message);
+            Assert.ThrowsExactly<ArgumentException>(() => new Asn1PrintableString(value), message);
             Assert.ThrowsExactly<InvalidDataException>(() => new Asn1PrintableString(raw), message);
             Assert.ThrowsExactly<InvalidDataException>(() => new Asn1PrintableString(new Asn1Reader(raw)), message);
             Assert.ThrowsExactly<InvalidDataException>(() => Asn1String.DecodeAnyString(raw), message);

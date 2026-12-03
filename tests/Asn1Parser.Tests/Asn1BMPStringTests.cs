@@ -26,16 +26,16 @@ public class Asn1BMPStringTests {
 
     [TestMethod]
     public void EncodeRejectsSurrogates() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1BMPString("\uD800"));
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1BMPString("\uDC00"));
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1BMPString("\U0001F600"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1BMPString("\uD800"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1BMPString("\uDC00"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1BMPString("\U0001F600"));
     }
 
     [TestMethod]
     [DataRow("\uFFFE")]
     [DataRow("\uFFFF")]
     public void EncodeRejectsInvalidBmpCells(String value) {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1BMPString(value));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1BMPString(value));
     }
 
     [TestMethod]

@@ -48,7 +48,7 @@ public class Asn1NumericStringTests {
     [DataRow("\u0661")]
     [DataRow("\uFF11")]
     public void EncodeRejectsCharactersOutsideAlphabet(String value) {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1NumericString(value));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1NumericString(value));
     }
 
     [TestMethod]

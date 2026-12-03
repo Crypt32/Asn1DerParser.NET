@@ -26,8 +26,8 @@ public class Asn1UniversalStringTests {
 
     [TestMethod]
     public void EncodeRejectsUnpairedSurrogates() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1UniversalString("\uD800"));
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1UniversalString("\uDC00"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1UniversalString("\uD800"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1UniversalString("\uDC00"));
     }
 
     [TestMethod]

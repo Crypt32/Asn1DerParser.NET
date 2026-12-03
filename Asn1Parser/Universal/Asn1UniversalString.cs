@@ -36,7 +36,7 @@ public sealed class Asn1UniversalString : Asn1String {
     /// </summary>
     /// <param name="inputString">The Unicode string to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
-    /// <exception cref="InvalidDataException">
+    /// <exception cref="ArgumentException">
     /// <paramref name="inputString"/> contains an unpaired UTF-16 surrogate.
     /// </exception>
     public Asn1UniversalString(String inputString) : base(TYPE) {
@@ -48,7 +48,7 @@ public sealed class Asn1UniversalString : Asn1String {
         try {
             payload = utf32be.GetBytes(inputString);
         } catch (EncoderFallbackException e) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE), e);
+            throw new ArgumentException(String.Format(InvalidType, TYPE), nameof(inputString), e);
         }
 
         Initialize(Asn1Utils.EncodeAsReader(payload, TYPE));

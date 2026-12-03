@@ -41,7 +41,7 @@ public sealed class Asn1PrintableString : Asn1String {
     /// </summary>
     /// <param name="inputString">The string to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
-    /// <exception cref="InvalidDataException">
+    /// <exception cref="ArgumentException">
     /// <paramref name="inputString"/> contains characters outside the PrintableString alphabet.
     /// </exception>
     public Asn1PrintableString(String inputString) : base(TYPE) {
@@ -50,7 +50,7 @@ public sealed class Asn1PrintableString : Asn1String {
         }
         foreach (Char character in inputString) {
             if (!isPrintableCharacter(character)) {
-                throw new InvalidDataException(String.Format(InvalidType, TYPE));
+                throw new ArgumentException(String.Format(InvalidType, TYPE), nameof(inputString));
             }
         }
         Initialize(Asn1Utils.EncodeAsReader(Encoding.ASCII.GetBytes(inputString).AsSpan(), TYPE));

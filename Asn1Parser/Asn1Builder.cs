@@ -240,7 +240,7 @@ public class Asn1Builder {
     ///     <see langword="false"/> (the default) uses UTF-8 for .NET compatibility.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
-    /// <exception cref="InvalidDataException">
+    /// <exception cref="ArgumentException">
     ///     Strict mode was selected and <paramref name="value"/> contains a character outside the supported repertoire.
     /// </exception>
     /// <returns>Current instance with added value.</returns>
