@@ -60,26 +60,42 @@ public static class Asn1Utils {
     /// </summary>
     /// <param name="asnHeader">A byte array that represents ASN.1 length header excluding tag and payload.</param>
     /// <exception cref="OverflowException">
-    /// <strong>asnHeader</strong> parameter length is more than 4 bytes or is invalid value.
+    /// The length field is incomplete, indefinite, or uses more than four bytes for the length value.
     /// </exception>
     /// <returns>ASN.1 payload length in bytes.</returns>
     public static Int64 CalculatePayloadLength(ReadOnlySpan<Byte> asnHeader) {
         if (asnHeader.Length == 0) {
             return 0;
         }
-        if (asnHeader[0] <= 127) {
-            return asnHeader[0];
+        if (!TryReadLength(asnHeader, out Int32 _, out Int64 payloadLength)) {
+            throw new OverflowException("The ASN.1 length field is incomplete or unsupported.");
         }
-        Int32 lengthBytes = asnHeader[0] - 128;
-        // max length can be encoded by using 4 bytes.
-        if (lengthBytes > 4 || asnHeader.Length < 1 + lengthBytes) {
-            throw new OverflowException("Data length is too large or too small.");
-        }
-        Int64 payloadLength = asnHeader[1];
-        for (Int32 i = 2; i < asnHeader.Length; i++) {
-            payloadLength = (payloadLength << 8) | asnHeader[i];
-        }
+
         return payloadLength;
+    }
+
+    internal static Boolean TryReadLength(ReadOnlySpan<Byte> data, out Int32 fieldLength, out Int64 payloadLength) {
+        fieldLength = 0;
+        payloadLength = 0;
+        if (data.IsEmpty) {
+            return false;
+        }
+        if (data[0] < 128) {
+            fieldLength = 1;
+            payloadLength = data[0];
+            return true;
+        }
+
+        Int32 lengthBytes = data[0] - 128;
+        if (lengthBytes is < 1 or > 4 || data.Length <= lengthBytes) {
+            return false;
+        }
+        fieldLength = 1 + lengthBytes;
+        for (Int32 i = 1; i < fieldLength; i++) {
+            payloadLength = (payloadLength << 8) | data[i];
+        }
+
+        return true;
     }
     /// <summary>
     /// Wraps encoded data to an ASN.1 type/structure.
@@ -120,6 +136,7 @@ public static class Asn1Utils {
         result[0] = enclosingTag;
         WriteLengthBytes(rawData.Length, result.AsSpan(1, lengthByteCount));
         rawData.CopyTo(result.AsSpan(headerLength));
+
         return result;
     }
     /// <summary>
@@ -209,10 +226,12 @@ public static class Asn1Utils {
     }
     static String decodeUtcTime(Asn1Reader asn) {
         DateTime dt = new Asn1UtcTime(asn).Value;
+
         return dt.ToShortDateString() + " " + dt.ToShortTimeString();
     }
     static String decodeGeneralizedTime(Asn1Reader asn) {
         DateTime dt = new Asn1GeneralizedTime(asn).Value;
+
         return dt.ToShortDateString() + " " + dt.ToShortTimeString();
     }
     #endregion
