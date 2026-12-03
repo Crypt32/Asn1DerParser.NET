@@ -103,7 +103,7 @@ public abstract class Asn1DateTime : Asn1Universal {
         return reader.Tag switch {
             (Byte)Asn1Type.UTCTime         => new Asn1UtcTime(reader),
             (Byte)Asn1Type.GeneralizedTime => new Asn1GeneralizedTime(reader),
-            _                              => throw new Asn1InvalidTagException("Specified data is not valid ASN.1 date/time type.")
+            _                              => throw new Asn1InvalidTagException(reader.Offset, "Specified data is not valid ASN.1 date/time type.")
         };
     }
 }

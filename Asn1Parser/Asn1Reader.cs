@@ -309,7 +309,7 @@ public class Asn1Reader {
                 return;
             }
         }
-        throw new Asn1InvalidTagException();
+        throw new Asn1InvalidTagException(Offset);
     }
 
     /// <summary>

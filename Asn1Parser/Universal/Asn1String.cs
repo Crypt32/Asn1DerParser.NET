@@ -113,7 +113,7 @@ public abstract class Asn1String : Asn1Universal {
             Asn1Type.TeletexString   => new Asn1TeletexString(rawData),
             Asn1Type.NumericString   => new Asn1NumericString(rawData),
             Asn1Type.VideotexString  => new Asn1VideotexString(rawData),
-            _                        => throw new Asn1InvalidTagException("Input data is not valid string.")
+            _                        => throw new Asn1InvalidTagException(0, "Input data is not valid string.")
         };
     }
 }

@@ -7,6 +7,15 @@ namespace Asn1Parser.Tests;
 [TestClass]
 public class Asn1ReaderTests {
     [TestMethod]
+    public void UnexpectedNestedTagReportsItsStartOffset() {
+        var reader = new Asn1Reader(new Byte[] { 0x30, 0x03, 0x02, 0x01, 0x01 });
+
+        var error = Assert.ThrowsExactly<Asn1InvalidTagException>(() => reader.MoveNextAndExpectTags(Asn1Type.NULL));
+
+        Assert.AreEqual(2, error.Offset);
+    }
+
+    [TestMethod]
     public void ChildReaderSharesSnapshotAndKeepsItsOwnPosition() {
         Byte[] source = [0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02, 0xff];
         var parent = new Asn1Reader(source);

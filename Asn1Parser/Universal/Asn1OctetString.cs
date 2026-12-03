@@ -38,7 +38,7 @@ public sealed class Asn1OctetString : Asn1Universal {
         if (tagged) {
             var asn = new Asn1Reader(rawData);
             if (asn.Tag != Tag) {
-                throw new Asn1InvalidTagException(String.Format(InvalidType, TYPE.ToString()));
+                throw new Asn1InvalidTagException(asn.Offset, String.Format(InvalidType, TYPE.ToString()));
             }
             Initialize(asn);
         } else {
