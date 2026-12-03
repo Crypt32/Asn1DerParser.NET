@@ -54,6 +54,6 @@ static class BinaryToBase64Formatter {
             return PemHeader.GetHeader(encoding);
         }
 
-        throw new ArgumentException("Specified encoding is not valid Base64 encoding.");
+        throw new ArgumentOutOfRangeException(nameof(encoding), encoding, "The encoding does not specify a supported PEM header.");
     }
 }

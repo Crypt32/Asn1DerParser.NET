@@ -24,7 +24,7 @@ public static class AsnFormatter {
     /// and <strong>HexAsciiAddress</strong>. For other values, this parameter is silently ignored.
     /// </para>
     /// </param>
-    /// <exception cref="ArgumentException">An invalid encoding type was specified.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is not supported.</exception>
     /// <returns>Encoded and formatted string.</returns>
     /// <remarks>
     /// This method do not support the following encoding types:
@@ -37,6 +37,11 @@ public static class AsnFormatter {
     /// </remarks>
     public static String BinaryToString(ReadOnlySpan<Byte> rawData, EncodingType encoding = EncodingType.HexRaw, EncodingFormat format = EncodingFormat.CRLF, Boolean forceUpperCase = false) {
         if (rawData.IsEmpty) {
+            if (encoding is not (EncodingType.Base64 or EncodingType.Hex or EncodingType.HexAddress
+                or EncodingType.HexAscii or EncodingType.HexAsciiAddress or EncodingType.HexRaw)
+                && !PemHeader.ContainsEncoding(encoding)) {
+                throw new ArgumentOutOfRangeException(nameof(encoding), encoding, "The encoding is not supported for formatting.");
+            }
             return String.Empty;
         }
         if (encoding == EncodingType.Base64 || PemHeader.ContainsEncoding(encoding)) {
@@ -49,7 +54,7 @@ public static class AsnFormatter {
             EncodingType.HexAscii        => BinaryToHexFormatter.ToHexAscii(rawData, format, forceUpperCase),
             EncodingType.HexAsciiAddress => BinaryToHexFormatter.ToHexAddressAndAscii(rawData, format, forceUpperCase),
             EncodingType.HexRaw          => BinaryToHexFormatter.ToHexRaw(rawData, format, forceUpperCase),
-            _                            => throw new ArgumentException("Specified encoding is invalid.")
+            _                            => throw new ArgumentOutOfRangeException(nameof(encoding), encoding, "The encoding is not supported for formatting.")
         };
     }
     /// <summary>
@@ -69,7 +74,7 @@ public static class AsnFormatter {
     /// and <strong>HexAsciiAddress</strong>. For other values, this parameter is silently ignored.
     ///  </para>
     ///  </param>
-    /// <exception cref="ArgumentException">An invalid encoding type was specified.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is not supported.</exception>
     /// <returns>Encoded and formatted string.</returns>
     /// <remarks>
     /// This method do not support the following encoding types:
@@ -92,7 +97,7 @@ public static class AsnFormatter {
     /// </summary>
     /// <param name="input">Formatted string. Null, empty, or whitespace-only input returns an empty array.</param>
     /// <param name="encoding">Specifies the string encoding</param>
-    /// <exception cref="ArgumentException">And invalid encoding is specified.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is not supported.</exception>
     /// <exception cref="InvalidDataException">The string cannot be decoded.</exception>
     /// <returns>Original byte array.</returns>
     /// <remarks>
@@ -115,6 +120,9 @@ public static class AsnFormatter {
 
     static Byte[] stringToBinary(ReadOnlySpan<Char> input, EncodingType encoding, String? originalInput) {
         if (input.TrimStart().IsEmpty) {
+            if (!isSupportedInputEncoding(encoding)) {
+                throw new ArgumentOutOfRangeException(nameof(encoding), encoding, "The encoding is not supported for decoding.");
+            }
             return [];
         }
 
@@ -134,7 +142,7 @@ public static class AsnFormatter {
                 EncodingType.HexAscii        => HexToBinaryFormatter.FromHexAscii(input),
                 EncodingType.HexAsciiAddress => HexToBinaryFormatter.FromHexAddrAscii(input),
                 EncodingType.HexAny          => HexToBinaryFormatter.FromHexAny(input),
-                _                 => throw new ArgumentException("Invalid encoding type is specified.")
+                _                 => throw new ArgumentOutOfRangeException(nameof(encoding), encoding, "The encoding is not supported for decoding.")
             };
         }
 
@@ -143,6 +151,13 @@ public static class AsnFormatter {
         }
 
         return rawData;
+    }
+
+    static Boolean isSupportedInputEncoding(EncodingType encoding) {
+        return encoding is EncodingType.Binary or EncodingType.Base64 or EncodingType.Base64Any or EncodingType.StringAny
+            or EncodingType.Hex or EncodingType.HexRaw or EncodingType.HexAddress or EncodingType.HexAscii
+            or EncodingType.HexAsciiAddress or EncodingType.HexAny
+            || PemHeader.ContainsEncoding(encoding);
     }
     /// <summary>
     /// Attempts to determine input string format.
@@ -183,6 +198,9 @@ public static class AsnFormatter {
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the requested encoding is not supported.</exception>
     public static Boolean TryInputEncoding(ReadOnlySpan<Char> input, EncodingType requestedEncoding, out InputEncodingFields fields) {
         if (input.TrimStart().IsEmpty) {
+            if (!isSupportedInputEncoding(requestedEncoding)) {
+                throw new ArgumentOutOfRangeException(nameof(requestedEncoding), requestedEncoding, "The requested encoding is not supported.");
+            }
             throw new InvalidDataException("Input is empty or whitespace.");
         }
 
@@ -229,7 +247,7 @@ public static class AsnFormatter {
                 break;
             default:
                 if (!PemHeader.ContainsEncoding(requestedEncoding)) {
-                    throw new ArgumentOutOfRangeException(nameof(requestedEncoding), requestedEncoding, null);
+                    throw new ArgumentOutOfRangeException(nameof(requestedEncoding), requestedEncoding, "The requested encoding is not supported.");
                 }
                 return tryProbeBase64(input, requestedEncoding, out fields);
         }
