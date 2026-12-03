@@ -8,11 +8,20 @@ namespace Asn1Parser.Tests;
 public class Asn1ReaderTests {
     [TestMethod]
     public void UnexpectedNestedTagReportsItsStartOffset() {
-        var reader = new Asn1Reader(new Byte[] { 0x30, 0x03, 0x02, 0x01, 0x01 });
+        var root = new Asn1Reader(new Byte[] { 0x30, 0x09, 0x05, 0x00, 0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x01 });
+        Assert.IsTrue(root.MoveNext());
+        Assert.IsTrue(root.MoveNextSibling());
+        Asn1Reader branch = root.GetReader();
+        Assert.AreEqual(0, branch.Offset);
+        Assert.AreEqual(4, branch.GetAbsoluteOffset());
+        Assert.IsTrue(branch.MoveNext());
+        Asn1Reader reader = branch.GetReader();
 
         var error = Assert.ThrowsExactly<Asn1InvalidTagException>(() => reader.MoveNextAndExpectTags(Asn1Type.NULL));
 
-        Assert.AreEqual(2, error.Offset);
+        Assert.AreEqual(2, reader.Offset);
+        Assert.AreEqual(8, reader.GetAbsoluteOffset());
+        Assert.AreEqual(8, error.Offset);
     }
 
     [TestMethod]
