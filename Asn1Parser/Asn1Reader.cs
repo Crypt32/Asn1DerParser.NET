@@ -458,6 +458,16 @@ public class Asn1Reader {
         return true;
     }
 
+    /// <summary>
+    /// Ensures that no data follows the current tag within the same enclosing value, without moving the cursor.
+    /// </summary>
+    /// <exception cref="InvalidDataException">Data remains after the current tag at the same level.</exception>
+    public void ThrowIfHasNextSibling() {
+        if (NextSiblingOffset != 0) {
+            throw new InvalidDataException($"Unexpected ASN.1 data at offset {_baseOffset + NextSiblingOffset}.");
+        }
+    }
+
     void moveTo(Int32 offset) {
         if (!_offsetMap.TryGetValue(offset, out AsnInternalMap? position)) {
             if (calculatePredictLength(offset) > Int32.MaxValue) {

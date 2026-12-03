@@ -64,6 +64,24 @@ public class Asn1ReaderTests {
     }
 
     [TestMethod]
+    public void ThrowIfHasNextSiblingReportsAbsoluteOffsetWithoutMoving() {
+        var root = new Asn1Reader(Convert.FromHexString("30080500300405000500"));
+        Assert.IsTrue(root.MoveNext());
+        Assert.IsTrue(root.MoveNextSibling());
+        Asn1Reader branch = root.GetReader();
+        branch.ThrowIfHasNextSibling();
+        Assert.IsTrue(branch.MoveNext());
+
+        var error = Assert.ThrowsExactly<InvalidDataException>(branch.ThrowIfHasNextSibling);
+        StringAssert.Contains(error.Message, "offset 8.");
+        Assert.AreEqual(2, branch.Offset);
+
+        Assert.IsTrue(branch.MoveNextSibling());
+        branch.ThrowIfHasNextSibling();
+        Assert.AreEqual(4, branch.Offset);
+    }
+
+    [TestMethod]
     public void ChildReaderSharesSnapshotAndKeepsItsOwnPosition() {
         Byte[] source = [0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02, 0xff];
         var parent = new Asn1Reader(source);
