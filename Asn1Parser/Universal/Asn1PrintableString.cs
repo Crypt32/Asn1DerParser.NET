@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using SysadminsLV.Asn1Parser.Utils.CLRExtensions;
@@ -40,12 +40,13 @@ public sealed class Asn1PrintableString : Asn1String {
     /// Initializes a new instance of the <strong>Asn1PrintableString</strong> class from a string.
     /// </summary>
     /// <param name="inputString">The string to encode.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inputString"/> is null.</exception>
     /// <exception cref="InvalidDataException">
-    /// <paramref name="inputString"/> is null or contains characters outside the PrintableString alphabet.
+    /// <paramref name="inputString"/> contains characters outside the PrintableString alphabet.
     /// </exception>
     public Asn1PrintableString(String inputString) : base(TYPE) {
         if (inputString is null) {
-            throw new InvalidDataException(String.Format(InvalidType, TYPE));
+            throw new ArgumentNullException(nameof(inputString));
         }
         foreach (Char character in inputString) {
             if (!isPrintableCharacter(character)) {

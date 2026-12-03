@@ -41,7 +41,9 @@ public class Asn1Reader {
     ///		This constructor creates a copy of a current position of an existing <strong>ASN1</strong> object.
     /// </remarks>
     [Obsolete("Consider using 'GetReader()' method on existing instance.", true)]
-    public Asn1Reader(Asn1Reader asn) : this(asn.GetTagRawDataAsMemory(), skipCopy: true, baseOffset: asn.GetAbsoluteOffset()) { }
+    public Asn1Reader(Asn1Reader asn)
+        : this((asn ?? throw new ArgumentNullException(nameof(asn))).GetTagRawDataAsMemory(),
+            skipCopy: true, baseOffset: asn.GetAbsoluteOffset()) { }
     /// <summary>
     /// Initializes a new instance of the <strong>ASN1</strong> class by using an ASN.1 encoded byte array.
     /// </summary>

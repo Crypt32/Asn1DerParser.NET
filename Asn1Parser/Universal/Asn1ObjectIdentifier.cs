@@ -41,7 +41,8 @@ public sealed class Asn1ObjectIdentifier : Asn1Universal {
     /// <exception cref="InvalidDataException">The string is not valid object identifier.</exception>
     /// <exception cref="OverflowException">The string is too large.</exception>
     /// <remarks>Maximum object identifier string is 8kb.</remarks>
-    public Asn1ObjectIdentifier(String oid) : this(new Oid(oid)) { }
+    /// <exception cref="ArgumentNullException"><paramref name="oid"/> is null.</exception>
+    public Asn1ObjectIdentifier(String oid) : this(new Oid(oid ?? throw new ArgumentNullException(nameof(oid)))) { }
     /// <summary>
     /// Initializes a new instance of the <strong>Asn1ObjectIdentifier</strong> class from an OID object.
     /// </summary>

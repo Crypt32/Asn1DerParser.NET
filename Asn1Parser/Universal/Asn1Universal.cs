@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace SysadminsLV.Asn1Parser.Universal;
 
@@ -21,7 +21,7 @@ public abstract class Asn1Universal {
     /// </summary>
     /// <param name="asn">Existing <see cref="ArgumentNullException"/> class instance.</param>
     /// <param name="type">ASN.1 type.</param>
-    /// <exception cref="Asn1Reader"><strong>asn</strong> parameter is null reference.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="asn"/> is null.</exception>
     protected Asn1Universal(Asn1Reader asn, Asn1Type? type) {
         if (asn is null) {
             throw new ArgumentNullException(nameof(asn));

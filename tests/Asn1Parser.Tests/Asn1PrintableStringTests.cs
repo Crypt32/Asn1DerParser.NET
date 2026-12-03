@@ -34,12 +34,17 @@ public class Asn1PrintableStringTests {
     }
 
     [TestMethod]
-    [DataRow(null)]
+    public void EncodeRejectsNullInput() {
+        var exception = Assert.ThrowsExactly<ArgumentNullException>(() => new Asn1PrintableString((String)null!));
+        Assert.AreEqual("inputString", exception.ParamName);
+    }
+
+    [TestMethod]
     [DataRow("A\u0100")]
     [DataRow("A\uFF21")]
     [DataRow("A\U0001F600")]
-    public void EncodeRejectsInvalidInput(String? value) {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1PrintableString(value!));
+    public void EncodeRejectsInvalidInput(String value) {
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1PrintableString(value));
     }
 
     [TestMethod]
