@@ -625,8 +625,5 @@ public class Asn1Reader {
         return ((Asn1Type)index).ToString();
     }
 
-    record AsnInternalMap(Int64 LevelStart, Int64 LevelEnd) {
-        public Int64 LevelStart { get; } = LevelStart;
-        public Int64 LevelEnd { get; } = LevelEnd;
-    }
+    record AsnInternalMap(Int64 LevelStart, Int64 LevelEnd);
 }
