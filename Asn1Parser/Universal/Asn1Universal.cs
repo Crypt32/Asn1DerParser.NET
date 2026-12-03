@@ -128,9 +128,9 @@ public abstract class Asn1Universal {
     /// Gets the full tag raw data, including header and payload information.
     /// </summary>
     /// <returns>ASN.1-encoded type.</returns>
-    [Obsolete("Consider using 'GetRawDataAsMemory()' method instead.")]
+    [Obsolete("Use GetRawDataAsMemory(). Call ToArray() if you need an independent copy.")]
     public Byte[] GetRawData() {
-        return asnReader!.GetTagRawData();
+        return asnReader!.GetTagRawDataAsMemory().ToArray();
     }
     /// <summary>
     /// Gets the full tag raw data, including header and payload information.

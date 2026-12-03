@@ -297,14 +297,9 @@ public class Asn1Reader {
     /// Gets current structure header. Header contains tag and tag length byte (or bytes).
     /// </summary>
     /// <returns>Current structure header. Header contains tag and tag length byte (or bytes).</returns>
+    [Obsolete("Use GetHeaderAsMemory(). Call ToArray() if you need an independent copy.")]
     public Byte[] GetHeader() {
-        Int32 headerLength = PayloadStartOffset - Offset;
-        Byte[] array = new Byte[headerLength];
-        for (Int32 i = 0; i < headerLength; i++) {
-            array[i] = _rawData.Span[Offset + i];
-        }
-
-        return array;
+        return GetHeaderAsMemory().ToArray();
     }
     /// <summary>
     /// Gets current structure header. Header contains tag and tag length byte (or bytes).
@@ -319,12 +314,9 @@ public class Asn1Reader {
     /// Gets the byte array of the current structure's payload.
     /// </summary>
     /// <returns>Byte array of the current structure's payload</returns>
+    [Obsolete("Use GetPayloadAsMemory(). Call ToArray() if you need an independent copy.")]
     public Byte[] GetPayload() {
-        Byte[] array = new Byte[PayloadLength];
-        for (Int32 i = 0; i < PayloadLength; i++) {
-            array[i] = _rawData.Span[PayloadStartOffset + i];
-        }
-        return array;
+        return GetPayloadAsMemory().ToArray();
     }
     /// <summary>
     /// Gets the payload of the current structure.
@@ -337,12 +329,9 @@ public class Asn1Reader {
     /// Gets the raw data of the tag, which includes tag, length bytes and payload.
     /// </summary>
     /// <returns>A full binary copy of the tag.</returns>
+    [Obsolete("Use GetTagRawDataAsMemory(). Call ToArray() if you need an independent copy.")]
     public Byte[] GetTagRawData() {
-        Byte[] array = new Byte[TagLength];
-        for (Int32 i = 0; i < TagLength; i++) {
-            array[i] = _rawData.Span[Offset + i];
-        }
-        return array;
+        return GetTagRawDataAsMemory().ToArray();
     }
     /// <summary>
     /// Gets the raw data of the tag, which includes tag, length bytes and payload.
@@ -355,12 +344,9 @@ public class Asn1Reader {
     /// Gets a copy of internal ASN.1 stream. The size of the stream is equals to <see cref="Length"/> member value.
     /// </summary>
     /// <returns>A full binary copy of the internal byte stream.</returns>
+    [Obsolete("Use GetRawDataAsMemory(). Call ToArray() if you need an independent copy.")]
     public Byte[] GetRawData() {
-        Byte[] array = new Byte[_rawData.Length];
-        for (Int32 i = 0; i < _rawData.Length; i++) {
-            array[i] = _rawData.Span[i];
-        }
-        return array;
+        return GetRawDataAsMemory().ToArray();
     }
     /// <summary>
     /// Gets the internal ASN.1 stream as a read-only view of length <see cref="Length"/>.

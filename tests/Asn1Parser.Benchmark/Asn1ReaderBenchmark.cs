@@ -18,7 +18,7 @@ public class Asn1ReaderBenchmark {
     public void Test1() {
         _reader.BuildOffsetMap();
         do {
-            _reader.GetPayload();
+            _reader.GetPayloadAsMemory().ToArray();
         } while (_reader.MoveNext());
     }
     [Benchmark]
