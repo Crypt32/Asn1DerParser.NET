@@ -74,8 +74,31 @@ public class TryInputEncodingTests {
     }
 
     [TestMethod]
-    public void ThrowsForUnsupportedEncoding() {
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
-            AsnFormatter.TryInputEncoding("Zg==", (EncodingType)UInt32.MaxValue, out _));
+    [DataRow("")]
+    [DataRow("Zg==")]
+    public void RejectsUnknownEncodingRegardlessOfInput(String input) {
+        const EncodingType unknown = (EncodingType)UInt32.MaxValue;
+
+        var probeError = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            AsnFormatter.TryInputEncoding(input, unknown, out _));
+        Assert.AreEqual("requestedEncoding", probeError.ParamName);
+        Assert.AreEqual(unknown, probeError.ActualValue);
+
+        var decodeError = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            AsnFormatter.StringToBinary(input, unknown));
+        Assert.AreEqual("encoding", decodeError.ParamName);
+        Assert.AreEqual(unknown, decodeError.ActualValue);
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("00")]
+    public void RejectsProbeOnlyEncodingForFormatting(String hex) {
+        Byte[] bytes = Convert.FromHexString(hex);
+        var error = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            AsnFormatter.BinaryToString(bytes, EncodingType.HexAny));
+
+        Assert.AreEqual("encoding", error.ParamName);
+        Assert.AreEqual(EncodingType.HexAny, error.ActualValue);
     }
 }
