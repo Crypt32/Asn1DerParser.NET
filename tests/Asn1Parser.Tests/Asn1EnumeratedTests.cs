@@ -30,8 +30,14 @@ public class Asn1EnumeratedTests {
     [TestMethod]
     [DataRow("0A0180")]
     [DataRow("0A01FF")]
-    [DataRow("0A09010000000000000000")]
-    public void RejectsValuesOutsideUInt64(String hex) {
+    public void RejectsNegativeValues(String hex) {
         Assert.ThrowsExactly<InvalidDataException>(() => new Asn1Enumerated(Convert.FromHexString(hex)));
+    }
+
+    [TestMethod]
+    public void ThrowsOverflowForValueAboveUInt64MaxValue() {
+        Byte[] raw = Convert.FromHexString("0A09010000000000000000");
+
+        Assert.ThrowsExactly<OverflowException>(() => new Asn1Enumerated(raw));
     }
 }
