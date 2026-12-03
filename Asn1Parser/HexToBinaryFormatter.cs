@@ -162,6 +162,10 @@ static class HexToBinaryFormatter {
                 if (offset == line.Length) {
                     break;
                 }
+                if (line[offset] == ' ' && offset + 1 < line.Length && !testDelimiter(line[offset + 1])) {
+                    offset++;
+                    continue;
+                }
                 if (!testDelimiter(line[offset])) {
                     return false;
                 }
