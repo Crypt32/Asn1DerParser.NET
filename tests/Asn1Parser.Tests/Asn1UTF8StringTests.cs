@@ -9,6 +9,18 @@ namespace Asn1Parser.Tests;
 [TestClass]
 public class Asn1UTF8StringTests {
     [TestMethod]
+    public void DecodeAnyStringRejectsExcludedTag() {
+        Byte[] raw = [0x0C, 0x01, 0x41];
+
+        Asn1InvalidTagException exception = Assert.ThrowsExactly<Asn1InvalidTagException>(
+            () => Asn1String.DecodeAnyString(raw, [Asn1Type.PrintableString]));
+
+        Assert.AreEqual(0, exception.Offset);
+        Assert.AreEqual(Asn1ErrorCode.BadTag, exception.ErrorCode);
+        Assert.IsInstanceOfType<Asn1UTF8String>(Asn1String.DecodeAnyString(raw, [Asn1Type.UTF8String]));
+    }
+
+    [TestMethod]
     [DataRow("", "0C00")]
     [DataRow("A\0", "0C024100")]
     [DataRow("\u00E9", "0C02C3A9")]

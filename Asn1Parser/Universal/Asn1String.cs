@@ -82,16 +82,13 @@ public abstract class Asn1String : Asn1Universal {
     /// use <see cref="Asn1TeletexString.DecodeStrict(ReadOnlyMemory{Byte})"/>.
     /// </remarks>
     /// <param name="rawData">Encoded ASN.1 string.</param>
-    /// <param name="allowedStringTypes">An optional collection of allowed string allowedStringTypes.</param>
+    /// <param name="allowedStringTypes">An optional collection of allowed ASN.1 string types.</param>
     /// <exception cref="InvalidDataException">
     ///     <paramref name="rawData"/> is too short to contain a tag and length.
     /// </exception>
-    /// <exception cref="ArgumentException">
-    ///     The input tag is not included in <paramref name="allowedStringTypes"/>.
-    /// </exception>
     /// <returns>ASN.1 string type instance.</returns>
     /// <exception cref="Asn1InvalidTagException">
-    ///     Input data is not valid string type.
+    ///     The input tag is not a supported string type or is excluded by <paramref name="allowedStringTypes"/>.
     /// </exception>
     public static Asn1String DecodeAnyString(ReadOnlyMemory<Byte> rawData, IEnumerable<Asn1Type>? allowedStringTypes = null) {
         if (rawData.Length < 2) {
@@ -100,7 +97,7 @@ public abstract class Asn1String : Asn1Universal {
 
         IEnumerable<Asn1Type>? asn1Types = allowedStringTypes?.ToList();
         if (asn1Types is not null && !asn1Types.Contains((Asn1Type)rawData.Span[0])) {
-            throw new ArgumentException("Input string is not permitted by restriction.");
+            throw new Asn1InvalidTagException(0, $"ASN.1 string tag 0x{rawData.Span[0]:X2} is not allowed.");
         }
         var tag = (Asn1Type)(rawData.Span[0] & (Int32)Asn1Type.TAG_MASK);
         return tag switch {
