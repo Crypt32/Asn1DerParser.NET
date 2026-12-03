@@ -9,6 +9,32 @@ namespace Asn1Parser.Tests;
 [TestClass]
 public class Asn1ReaderTests {
     [TestMethod]
+    [DataRow("0480")]
+    [DataRow("048201")]
+    [DataRow("04850100000000")]
+    public void IncompleteOrUnsupportedLengthFieldThrowsOverflow(String hex) {
+        Byte[] data = Convert.FromHexString(hex);
+
+        Assert.ThrowsExactly<OverflowException>(() => new Asn1Reader(data));
+        Assert.ThrowsExactly<OverflowException>(() => Asn1Utils.CalculatePayloadLength(data.AsSpan(1)));
+    }
+
+    [TestMethod]
+    public void LengthExceedingReaderRangeThrowsOverflow() {
+        Byte[] data = Convert.FromHexString("048480000000");
+
+        Assert.AreEqual(2147483648L, Asn1Utils.CalculatePayloadLength(data.AsSpan(1)));
+        Assert.ThrowsExactly<OverflowException>(() => new Asn1Reader(data));
+    }
+
+    [TestMethod]
+    public void TruncatedNestedLengthThrowsOverflowWhenMovingToTag() {
+        var reader = new Asn1Reader(Convert.FromHexString("3003048201"));
+
+        Assert.ThrowsExactly<OverflowException>(() => reader.MoveNext());
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("0C")]
     public void ShortTlvThrowsInvalidDataException(String hex) {

@@ -49,6 +49,7 @@ public class Asn1Reader {
     /// <exception cref="InvalidDataException">
     ///     The data in the <strong>rawData</strong> parameter is not valid ASN sequence.
     /// </exception>
+    /// <exception cref="OverflowException">The ASN.1 length field is incomplete, unsupported, or too large for the reader.</exception>
     /// <remarks>
     ///     The reader copies the input and retains only the bytes of the outer ASN.1 structure.
     /// </remarks>
@@ -260,23 +261,12 @@ public class Asn1Reader {
         return sum == projectedLength;
     }
     void calculateLength() {
-        if (_rawData.Span[Offset + 1] < 128) {
-            PayloadStartOffset = Offset + 2;
-            PayloadLength = _rawData.Span[Offset + 1];
-            TagLength = PayloadLength + 2;
-        } else {
-            Int32 lengthBytes = _rawData.Span[Offset + 1] - 128;
-            // max length can be encoded by using 4 bytes.
-            if (lengthBytes > 4) {
-                throw new OverflowException("Data length is too large.");
-            }
-            PayloadStartOffset = Offset + 2 + lengthBytes;
-            PayloadLength = _rawData.Span[Offset + 2];
-            for (Int32 i = Offset + 3; i < PayloadStartOffset; i++) {
-                PayloadLength = (PayloadLength << 8) | _rawData.Span[i];
-            }
-            TagLength = PayloadLength + lengthBytes + 2;
+        if (!Asn1Utils.TryReadLength(_rawData.Span.Slice(Offset + 1), out Int32 fieldLength, out Int64 payloadLength)) {
+            throw new OverflowException("The ASN.1 length field is incomplete or unsupported.");
         }
+        TagLength = checked((Int32)(1L + fieldLength + payloadLength));
+        PayloadStartOffset = Offset + 1 + fieldLength;
+        PayloadLength = (Int32)payloadLength;
     }
     /// <summary>
     /// Calculates the length for suggested nested type.
@@ -284,24 +274,11 @@ public class Asn1Reader {
     /// <param name="offset">Start offset for suggested nested type.</param>
     /// <returns>Estimated full tag length for nested type.</returns>
     Int64 calculatePredictLength(Int64 offset) {
-        if (offset + 1 >= _rawData.Length || offset < 0) {
-            return Int32.MaxValue;
+        if (offset >= 0 && offset < _rawData.Length
+            && Asn1Utils.TryReadLength(_rawData.Span.Slice((Int32)offset + 1), out Int32 fieldLength, out Int64 payloadLength)) {
+            return 1L + fieldLength + payloadLength;
         }
-
-        if (_rawData.Span[(Int32)(offset + 1)] < 128) {
-            return _rawData.Span[(Int32) (offset + 1)] + 2;
-        }
-        Int32 lengthBytes = _rawData.Span[(Int32)(offset + 1)] - 128;
-        // max length can be encoded by using 4 bytes.
-        if (lengthBytes > 4 || offset + 2 >= _rawData.Length) {
-            return Int32.MaxValue;
-        }
-        Int32 pPayloadLength = _rawData.Span[(Int32)(offset + 2)];
-        for (Int32 i = (Int32)(offset + 3); i < offset + 2 + lengthBytes; i++) {
-            pPayloadLength = (pPayloadLength << 8) | _rawData.Span[i];
-        }
-        // 2 -- transitional + tag
-        return pPayloadLength + lengthBytes + 2;
+        return (Int64)Int32.MaxValue + 1;
     }
     void moveAndExpectTypes(ReadOnlySpan<Byte> expectedTags, Boolean sibling) {
         if (!(sibling ? MoveNextSibling() : MoveNext())) {
@@ -418,8 +395,7 @@ public class Asn1Reader {
         if (NextOffset == 0) {
             return false;
         }
-        currentPosition = _offsetMap[NextOffset];
-        decode(NextOffset);
+        moveTo(NextOffset);
         return true;
     }
     /// <summary>
@@ -478,9 +454,19 @@ public class Asn1Reader {
         if (NextSiblingOffset == 0) {
             return false;
         }
-        currentPosition = _offsetMap[NextSiblingOffset];
-        decode(NextSiblingOffset);
+        moveTo(NextSiblingOffset);
         return true;
+    }
+
+    void moveTo(Int32 offset) {
+        if (!_offsetMap.TryGetValue(offset, out AsnInternalMap? position)) {
+            if (calculatePredictLength(offset) > Int32.MaxValue) {
+                throw new OverflowException("The ASN.1 length field is incomplete, unsupported, or too large for the reader.");
+            }
+            throw new InvalidDataException("The next ASN.1 tag does not fit within its enclosing value.");
+        }
+        currentPosition = position;
+        decode(offset);
     }
     /// <summary>
     /// Moves over current type to the next type at the same level and checks whether the tag number of next type
