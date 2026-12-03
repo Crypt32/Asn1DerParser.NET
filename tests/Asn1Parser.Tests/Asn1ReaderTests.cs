@@ -1,11 +1,24 @@
 ﻿using System;
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.Asn1Parser;
+using SysadminsLV.Asn1Parser.Universal;
 
 namespace Asn1Parser.Tests;
 
 [TestClass]
 public class Asn1ReaderTests {
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("0C")]
+    public void ShortTlvThrowsInvalidDataException(String hex) {
+        Byte[] data = Convert.FromHexString(hex);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1Reader(data));
+        Assert.ThrowsExactly<InvalidDataException>(() => Asn1String.DecodeAnyString(data));
+        Assert.ThrowsExactly<InvalidDataException>(() => Asn1Builder.Create().AddImplicit(0, data, mustEncode: false));
+    }
+
     [TestMethod]
     public void UnexpectedNestedTagReportsItsStartOffset() {
         var root = new Asn1Reader(new Byte[] { 0x30, 0x09, 0x05, 0x00, 0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x01 });

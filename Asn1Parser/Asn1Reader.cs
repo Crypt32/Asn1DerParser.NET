@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using SysadminsLV.Asn1Parser.Universal;
-using SysadminsLV.Asn1Parser.Utils;
 
 namespace SysadminsLV.Asn1Parser;
 
@@ -58,7 +56,7 @@ public class Asn1Reader {
 
     Asn1Reader(ReadOnlyMemory<Byte> rawData, Boolean skipCopy, Int32 baseOffset = 0) {
         if (rawData.Length < 2) {
-            throw new Win32Exception(ErrorCode.InvalidDataException);
+            throw new InvalidDataException("ASN.1 data is too short to contain a tag and length.");
         }
         _baseOffset = baseOffset;
         currentPosition = new AsnInternalMap(0, 0);
