@@ -19,7 +19,7 @@ public abstract class Asn1BinaryToStringBenchmark {
     public void TestArray() {
         _reader.BuildOffsetMap();
         do {
-            AsnFormatter.BinaryToString(_reader.GetTagRawData(), _encoding);
+            AsnFormatter.BinaryToString(_reader.GetTagRawDataAsMemory().ToArray(), _encoding);
         } while (_reader.MoveNext());
     }
     [Benchmark]
