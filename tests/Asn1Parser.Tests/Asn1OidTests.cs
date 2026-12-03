@@ -15,7 +15,7 @@ public class Asn1OidTests {
     }
     [TestMethod, Description("Test if single arc encoding fails.")]
     public void TestSingleArcEncodeFail() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("0"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1ObjectIdentifier("0"));
     }
     [TestMethod, Description("Test if 2nd arc under 'itu-t' root node encoded up to 39.")]
     public void TestItuRootArcConstraintsPass() {
@@ -24,7 +24,7 @@ public class Asn1OidTests {
     }
     [TestMethod, Description("Test if 2nd arc under 'itu-t' root node >39 fails.")]
     public void TestItuRootArcConstraintsFail() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("0.40"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1ObjectIdentifier("0.40"));
     }
     [TestMethod, Description("Test if 2nd arc under 'iso' root node encoded up to 39.")]
     public void TestIsoRootArcConstraintsPass() {
@@ -33,7 +33,7 @@ public class Asn1OidTests {
     }
     [TestMethod, Description("Test if 2nd arc under 'iso' root node >39 fails.")]
     public void TestIsoRootArcConstraintsFail() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("1.40"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1ObjectIdentifier("1.40"));
     }
     [TestMethod, Description("Test if 2nd arc under 'joint-iso-itu-t' root do not impose 2nd arc limits.")]
     public void TestJointIsoItuRootArcPass() {
@@ -82,7 +82,7 @@ public class Asn1OidTests {
 
     [TestMethod]
     public void TestNegativeArc() {
-        Assert.ThrowsExactly<InvalidDataException>(() => new Asn1ObjectIdentifier("2.-1"));
+        Assert.ThrowsExactly<ArgumentException>(() => new Asn1ObjectIdentifier("2.-1"));
     }
 
     static void testOidBiDirectional(String oidString, String expectedB64) {

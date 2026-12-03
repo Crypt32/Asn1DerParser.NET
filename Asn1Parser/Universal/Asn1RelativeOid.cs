@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Text;
 using SysadminsLV.Asn1Parser.Utils;
@@ -38,8 +37,8 @@ public class Asn1RelativeOid : Asn1Universal {
     ///     leading dot, e.g. '5', '.5', '5.10', '.5.10'.
     /// </param>
     /// <exception cref="ArgumentNullException"><strong>relativeOid</strong> parameter is null.</exception>
-    /// <exception cref="OverflowException">The string is too large.</exception>
-    /// <remarks>Maximum relative object identifier string is 8kb.</remarks>
+    /// <exception cref="ArgumentException">The string contains an invalid relative OID arc.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The trimmed string exceeds 8096 characters.</exception>
     public Asn1RelativeOid(String relativeOid) : base(TYPE) {
         if (relativeOid is null) {
             throw new ArgumentNullException(nameof(relativeOid));
@@ -57,28 +56,24 @@ public class Asn1RelativeOid : Asn1Universal {
     /// </summary>
     public String Value { get; private set; }
 
-    void m_encode(String oidString) {
-        if (String.IsNullOrWhiteSpace(oidString)) {
+    void m_encode(String relativeOid) {
+        if (String.IsNullOrWhiteSpace(relativeOid)) {
             Initialize(new Asn1Reader(new Byte[] { Tag, 0 }.AsMemory()));
             Value = String.Empty;
             return;
         }
-        oidString = oidString.Trim();
-        if (oidString.Length > 8096) {
-            throw new OverflowException("Oid string is longer than 8kb");
+        String trimmed = relativeOid.Trim();
+        if (trimmed.Length > 8096) {
+            throw new ArgumentOutOfRangeException(nameof(relativeOid), "The trimmed relative OID exceeds 8096 characters.");
         }
-        IEnumerable<BigInteger> tokens = oidString
-            .Split(['.'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(BigInteger.Parse);
-        Initialize(Asn1Utils.EncodeAsReader(encode(tokens), TYPE));
-    }
-    static ReadOnlySpan<Byte> encode(IEnumerable<BigInteger> tokens) {
         var rawOid = new List<Byte>();
-        foreach (BigInteger token in tokens) {
-            rawOid.AddRange(OidUtils.EncodeOidArc(token));
+        foreach (String token in trimmed.Split(['.'], StringSplitOptions.RemoveEmptyEntries)) {
+            if (!BigInteger.TryParse(token, out BigInteger arc) || arc.Sign < 0) {
+                throw new ArgumentException("Relative OID arcs must be non-negative integers.", nameof(relativeOid));
+            }
+            rawOid.AddRange(OidUtils.EncodeOidArc(arc));
         }
-        
-        return rawOid.ToArray();
+        Initialize(Asn1Utils.EncodeAsReader(rawOid.ToArray().AsSpan(), TYPE));
     }
     static String decode(Asn1Reader asn) {
         var SB = new StringBuilder();
