@@ -9,14 +9,24 @@ namespace SysadminsLV.Asn1Parser;
 [Serializable]
 [ComVisible(true)]
 public sealed class Asn1InvalidTagException : Exception {
-    /// <inheritdoc />
-    public Asn1InvalidTagException(Int32 offset, Exception innerException)
-        : base($"ASN1 bad tag value met at offset:{offset}.", innerException) {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Asn1InvalidTagException"/> class with a specified offset 
+    /// and a reference to the inner exception that is the cause of this exception.
+    /// </summary>
+    /// <param name="offset">The zero-based position of the first byte of the invalid tag.</param>
+    /// <param name="innerException">The exception that is the cause of the current exception, or a null reference if no inner exception is specified.</param>
+    public Asn1InvalidTagException(Int32 offset, Exception innerException) : base($"ASN1 bad tag value met at offset:{offset}.", innerException) {
         HResult = (Int32)Asn1ErrorCode.BadTag;
         Offset = offset;
         ErrorCode = Asn1ErrorCode.BadTag;
     }
-    /// <inheritdoc />
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Asn1InvalidTagException"/> class with a specified error message, 
+    /// the zero-based position of the invalid tag, and a reference to the inner exception that is the cause of this exception.
+    /// </summary>
+    /// <param name="offset">The zero-based position of the first byte of the invalid tag.</param>
+    /// <param name="message">The error message that explains the reason for the exception.</param>
+    /// <param name="innerException">The exception that is the cause of the current exception, or a null reference if no inner exception is specified.</param>
     public Asn1InvalidTagException(Int32 offset, String message, Exception innerException) : base(message, innerException) {
         Offset = offset;
         ErrorCode = Asn1ErrorCode.BadTag;
