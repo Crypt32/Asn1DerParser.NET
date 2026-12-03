@@ -294,14 +294,13 @@ static class HexToBinaryFormatter {
     }
 
 
-    public static Byte[]? FromHexAny(String input) {
-        ReadOnlySpan<Char> text = input.AsSpan();
-        Byte[]? bytes = FromHexAddr(text) ?? FromHexAddrAscii(text);
-        if (bytes is not null || HasAddressPrefix(text.TrimStart())) {
+    public static Byte[]? FromHexAny(ReadOnlySpan<Char> input) {
+        Byte[]? bytes = FromHexAddr(input) ?? FromHexAddrAscii(input);
+        if (bytes is not null || HasAddressPrefix(input.TrimStart())) {
             return bytes;
         }
 
-        return FromHex(text) ?? FromHexRaw(text) ?? FromHexAscii(text);
+        return FromHex(input) ?? FromHexRaw(input) ?? FromHexAscii(input);
     }
 
     public static Boolean HasAddressPrefix(ReadOnlySpan<Char> input) {
