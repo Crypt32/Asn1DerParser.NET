@@ -99,7 +99,12 @@ public abstract class Asn1DateTime : Asn1Universal {
     /// <exception cref="Asn1InvalidTagException">
     ///     ASN.1 reader points to non-date/time field.
     /// </exception>
+    /// <exception cref="ArgumentNullException"><paramref name="reader"/> is null.</exception>
     public static Asn1DateTime DecodeAnyDateTime(Asn1Reader reader) {
+        if (reader is null) {
+            throw new ArgumentNullException(nameof(reader));
+        }
+
         return reader.Tag switch {
             (Byte)Asn1Type.UTCTime         => new Asn1UtcTime(reader),
             (Byte)Asn1Type.GeneralizedTime => new Asn1GeneralizedTime(reader),

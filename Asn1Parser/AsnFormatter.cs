@@ -148,6 +148,7 @@ public static class AsnFormatter {
     /// Attempts to determine input string format.
     /// </summary>
     /// <param name="input">Formatted string to process.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="input"/> is null.</exception>
     /// <returns>
     /// Resolved input string format. If format cannot be determined, <string>Binary</string> type is returned.
     /// </returns>
@@ -158,6 +159,10 @@ public static class AsnFormatter {
     /// </remarks>
     [Obsolete("Use TryInputEncoding() method instead.")]
     public static EncodingType TestInputString(String input) {
+        if (input is null) {
+            throw new ArgumentNullException(nameof(input));
+        }
+
         TryInputEncoding(input.AsSpan(), EncodingType.StringAny, out InputEncodingFields fields);
 
         return fields.Encoding;
@@ -178,7 +183,7 @@ public static class AsnFormatter {
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the requested encoding is not supported.</exception>
     public static Boolean TryInputEncoding(ReadOnlySpan<Char> input, EncodingType requestedEncoding, out InputEncodingFields fields) {
         if (input.TrimStart().IsEmpty) {
-            throw new InvalidDataException("Input string is null or whitespace.");
+            throw new InvalidDataException("Input is empty or whitespace.");
         }
 
         EncodingType resolvedEncoding = requestedEncoding;

@@ -159,6 +159,10 @@ public static class Asn1Utils {
 
     #region internal
     public static String GetViewValue(Asn1Reader asn) {
+        if (asn is null) {
+            throw new ArgumentNullException(nameof(asn));
+        }
+
         if (asn.PayloadLength == 0 && asn.Tag != (Byte)Asn1Type.NULL) {
             return "NULL";
         }
