@@ -33,7 +33,7 @@ public sealed class Asn1InvalidTagException : Exception {
     }
 
     /// <summary>Initializes an exception for an invalid or unexpected ASN.1 tag.</summary>
-    /// <param name="offset">The zero-based position of the first byte of the invalid tag.</param>
+    /// <param name="offset">The zero-based position where the invalid tag starts or a missing tag was expected.</param>
     /// <param name="message">The error message. If null, a default message is used.</param>
     /// <param name="errorCode">The associated CryptoAPI ASN.1 code, or null if unavailable.</param>
     public Asn1InvalidTagException(Int32 offset, String? message = null, Asn1ErrorCode? errorCode = Asn1ErrorCode.BadTag)
@@ -44,7 +44,7 @@ public sealed class Asn1InvalidTagException : Exception {
     }
 
     /// <summary>
-    /// Gets the zero-based offset of the first byte of the invalid ASN.1 tag in the original input.
+    /// Gets the zero-based offset in the original input where the invalid ASN.1 tag starts or a missing tag was expected.
     /// </summary>
     public Int32 Offset { get; }
     /// <summary>
