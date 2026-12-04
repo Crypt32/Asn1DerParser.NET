@@ -447,10 +447,11 @@ public class Asn1Reader {
     /// <summary>
     /// Ensures that no data follows the current tag within the same enclosing value, without moving the cursor.
     /// </summary>
-    /// <exception cref="InvalidDataException">Data remains after the current tag at the same level.</exception>
+    /// <exception cref="Asn1InvalidTagException">Data remains after the current tag at the same level.</exception>
     public void ThrowIfHasNextSibling() {
         if (NextSiblingOffset != 0) {
-            throw new InvalidDataException($"Unexpected ASN.1 data at offset {_baseOffset + NextSiblingOffset}.");
+            Int32 offset = _baseOffset + NextSiblingOffset;
+            throw new Asn1InvalidTagException(offset, $"Expected end of ASN.1 data at offset {offset}.", Asn1ErrorCode.ExpectedEndOfData);
         }
     }
 

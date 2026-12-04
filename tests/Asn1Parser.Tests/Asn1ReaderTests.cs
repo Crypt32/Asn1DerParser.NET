@@ -72,8 +72,9 @@ public class Asn1ReaderTests {
         branch.ThrowIfHasNextSibling();
         Assert.IsTrue(branch.MoveNext());
 
-        var error = Assert.ThrowsExactly<InvalidDataException>(branch.ThrowIfHasNextSibling);
-        StringAssert.Contains(error.Message, "offset 8.");
+        var error = Assert.ThrowsExactly<Asn1InvalidTagException>(branch.ThrowIfHasNextSibling);
+        Assert.AreEqual(8, error.Offset);
+        Assert.AreEqual(Asn1ErrorCode.ExpectedEndOfData, error.ErrorCode);
         Assert.AreEqual(2, branch.Offset);
 
         Assert.IsTrue(branch.MoveNextSibling());
