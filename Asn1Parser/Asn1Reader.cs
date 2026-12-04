@@ -282,7 +282,8 @@ public class Asn1Reader {
     }
     void moveAndExpectTypes(ReadOnlySpan<Byte> expectedTags, Boolean sibling) {
         if (!(sibling ? MoveNextSibling() : MoveNext())) {
-            throw new InvalidDataException("The data is invalid.");
+            Int32 offset = GetAbsoluteOffset() + TagLength;
+            throw new Asn1InvalidTagException(offset, $"Expected another ASN.1 tag at offset {offset}.", Asn1ErrorCode.EndOfData);
         }
 
         foreach (Byte tag in expectedTags) {
@@ -396,12 +397,8 @@ public class Asn1Reader {
     /// <exception cref="ArgumentNullException">
     /// <strong>expectedTags</strong> parameter is null;
     /// </exception>
-    /// <exception cref="InvalidDataException">
-    /// Current position of the reader is the last type in a file.
-    /// </exception>
     /// <exception cref="Asn1InvalidTagException">
-    /// Reader was able to move to next type, but its identifier doesn't match any accepted type specified in the
-    /// <strong>expectedTags</strong> parameter.
+    /// The next tag is missing, does not fit within its enclosing value, or does not match an expected tag.
     /// </exception>
     public void MoveNextAndExpectTags(params Byte[] expectedTags) {
         moveAndExpectTypes(expectedTags ?? throw new ArgumentNullException(nameof(expectedTags)), sibling: false);
@@ -418,12 +415,8 @@ public class Asn1Reader {
     /// <exception cref="ArgumentNullException">
     /// <strong>expectedTags</strong> parameter is null;
     /// </exception>
-    /// <exception cref="InvalidDataException">
-    /// Current position of the reader is the last type in a file.
-    /// </exception>
     /// <exception cref="Asn1InvalidTagException">
-    /// Reader was able to move to next type, but its identifier doesn't match any accepted type specified in the
-    /// <strong>expectedTags</strong> parameter.
+    /// The next tag is missing, does not fit within its enclosing value, or does not match an expected tag.
     /// </exception>
     public void MoveNextAndExpectTags(params Asn1Type[] expectedTags) {
         moveAndExpectTypes(MemoryMarshal.AsBytes((expectedTags ?? throw new ArgumentNullException(nameof(expectedTags))).AsSpan()), sibling: false);
@@ -447,10 +440,11 @@ public class Asn1Reader {
     /// <summary>
     /// Ensures that no data follows the current tag within the same enclosing value, without moving the cursor.
     /// </summary>
-    /// <exception cref="InvalidDataException">Data remains after the current tag at the same level.</exception>
+    /// <exception cref="Asn1InvalidTagException">Data remains after the current tag at the same level.</exception>
     public void ThrowIfHasNextSibling() {
         if (NextSiblingOffset != 0) {
-            throw new InvalidDataException($"Unexpected ASN.1 data at offset {_baseOffset + NextSiblingOffset}.");
+            Int32 offset = _baseOffset + NextSiblingOffset;
+            throw new Asn1InvalidTagException(offset, $"Expected end of ASN.1 data at offset {offset}.", Asn1ErrorCode.ExpectedEndOfData);
         }
     }
 
@@ -459,7 +453,8 @@ public class Asn1Reader {
             if (calculatePredictLength(offset) > Int32.MaxValue) {
                 throw new OverflowException("The ASN.1 length field is incomplete, unsupported, or too large for the reader.");
             }
-            throw new InvalidDataException("The next ASN.1 tag does not fit within its enclosing value.");
+            Int32 absoluteOffset = _baseOffset + offset;
+            throw new Asn1InvalidTagException(absoluteOffset, $"The ASN.1 tag at offset {absoluteOffset} does not fit within its enclosing value.", Asn1ErrorCode.CorruptData);
         }
         currentPosition = position;
         decode(offset);
@@ -476,12 +471,8 @@ public class Asn1Reader {
     /// <exception cref="ArgumentNullException">
     /// <strong>expectedTags</strong> parameter is null;
     /// </exception>
-    /// <exception cref="InvalidDataException">
-    /// Current position of the reader is the last type in a file.
-    /// </exception>
     /// <exception cref="Asn1InvalidTagException">
-    /// Reader was able to move to next type at same level, but its identifier doesn't match any accepted type
-    /// specified in the <strong>expectedTags</strong> parameter.
+    /// The next tag at the same level is missing, does not fit within its enclosing value, or does not match an expected tag.
     /// </exception>
     public void MoveNextSiblingAndExpectTags(params Byte[] expectedTags) {
         moveAndExpectTypes(expectedTags ?? throw new ArgumentNullException(nameof(expectedTags)), sibling: true);
@@ -498,12 +489,8 @@ public class Asn1Reader {
     /// <exception cref="ArgumentNullException">
     /// <strong>expectedTags</strong> parameter is null;
     /// </exception>
-    /// <exception cref="InvalidDataException">
-    /// Current position of the reader is the last type in a file.
-    /// </exception>
     /// <exception cref="Asn1InvalidTagException">
-    /// Reader was able to move to next type at same level, but its identifier doesn't match any accepted type
-    /// specified in the <strong>expectedTags</strong> parameter.
+    /// The next tag at the same level is missing, does not fit within its enclosing value, or does not match an expected tag.
     /// </exception>
     public void MoveNextSiblingAndExpectTags(params Asn1Type[] expectedTags) {
         moveAndExpectTypes(MemoryMarshal.AsBytes((expectedTags ?? throw new ArgumentNullException(nameof(expectedTags))).AsSpan()), sibling: true);

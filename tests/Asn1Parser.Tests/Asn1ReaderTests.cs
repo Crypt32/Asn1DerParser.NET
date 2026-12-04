@@ -64,6 +64,36 @@ public class Asn1ReaderTests {
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void MissingExpectedTagReportsEndOfData(Boolean sibling) {
+        var reader = new Asn1Reader(Convert.FromHexString("30020500"));
+        Assert.IsTrue(reader.MoveNext());
+
+        var error = Assert.ThrowsExactly<Asn1InvalidTagException>(() => {
+            if (sibling) {
+                reader.MoveNextSiblingAndExpectTags(Asn1Type.NULL);
+            } else {
+                reader.MoveNextAndExpectTags(Asn1Type.NULL);
+            }
+        });
+
+        Assert.AreEqual(Asn1ErrorCode.EndOfData, error.ErrorCode);
+        Assert.AreEqual(4, error.Offset);
+        Assert.AreEqual(2, reader.Offset);
+    }
+
+    [TestMethod]
+    public void TagExtendingPastEnclosingValueReportsCorruptData() {
+        var reader = new Asn1Reader(Convert.FromHexString("30020401"));
+
+        var error = Assert.ThrowsExactly<Asn1InvalidTagException>(() => reader.MoveNextAndExpectTags(Asn1Type.OCTET_STRING));
+
+        Assert.AreEqual(Asn1ErrorCode.CorruptData, error.ErrorCode);
+        Assert.AreEqual(2, error.Offset);
+    }
+
+    [TestMethod]
     public void ThrowIfHasNextSiblingReportsAbsoluteOffsetWithoutMoving() {
         var root = new Asn1Reader(Convert.FromHexString("30080500300405000500"));
         Assert.IsTrue(root.MoveNext());
@@ -72,8 +102,9 @@ public class Asn1ReaderTests {
         branch.ThrowIfHasNextSibling();
         Assert.IsTrue(branch.MoveNext());
 
-        var error = Assert.ThrowsExactly<InvalidDataException>(branch.ThrowIfHasNextSibling);
-        StringAssert.Contains(error.Message, "offset 8.");
+        var error = Assert.ThrowsExactly<Asn1InvalidTagException>(branch.ThrowIfHasNextSibling);
+        Assert.AreEqual(8, error.Offset);
+        Assert.AreEqual(Asn1ErrorCode.ExpectedEndOfData, error.ErrorCode);
         Assert.AreEqual(2, branch.Offset);
 
         Assert.IsTrue(branch.MoveNextSibling());
