@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net472;net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
-    <Version>3.0.0-preview.1</Version>
+    <Version>3.0.0-preview.2</Version>
     <AssemblyName>SysadminsLV.Asn1Parser</AssemblyName>
     <RootNamespace>SysadminsLV.Asn1Parser</RootNamespace>
     <Nullable>enable</Nullable>
